@@ -258,12 +258,18 @@ Chat with Claude about your plans (`Ctrl+7`, the ✦ icon in the rail, or `Ctrl+
 
 ## Phone
 
-Command Center can serve a phone-sized version of itself to your phone. It works on the same data as the PC, so anything you add or change on either one shows up on the other within a second. There's nothing to install from an app store: the phone app is a web page the PC app serves.
+Command Center can serve a phone-sized version of itself to your phone. It works on the same data as the PC, so anything you add or change on either one shows up on the other within a second. Use it in the **Android app** (full-screen, its own icon) or in the phone's browser.
 
 **Turn it on:** **Settings → Phone → Phone access → On**.
 - **Firewall prompt:** the first time, Windows asks whether Command Center may use the network. Allow it on **private networks**. If you click Cancel, the phone can't connect; to fix that later, allow `command-center.exe` in *Windows Security → Firewall & network protection → Allow an app through firewall*.
-- **Pair:** scan the QR code with the phone's camera and open the link. That pairs the phone. You can also open the address shown and type the code instead. **New code** unpairs every phone.
-- **Home screen:** in Chrome on Android, open the ⋮ menu → *Add to Home screen*, so it opens like an app.
+
+**Android app** (recommended):
+1. On the phone, download `command-center.apk` from the [latest release](https://github.com/Contraption8or/command-center/releases/latest). It's also linked from the browser version's **Settings**.
+2. Open it and allow your browser to *install unknown apps* when Android asks. Play Protect may warn that it doesn't recognise the app (it isn't from the Play Store): choose *Install anyway*.
+3. Open **Command Center**. It looks for your PC on the Wi-Fi and lists it; tap **Connect**, then type the code from Settings → Phone. You can also type an address yourself, such as a Tailscale one.
+4. Later versions install over the old one and keep your pairing. **More → Settings → Change PC** picks another address.
+
+**In the browser:** scan the QR code with the phone's camera and open the link. That pairs the phone. You can also open the address shown and type the code instead. **New code** unpairs every phone and app.
 
 **What's on the phone:**
 - **Today:** today's tasks, the next 7 days, habits, goals, active projects, spending and recent notes. The **+** button is quick add, with the same syntax as the PC (`e` events, `n` notes, `!fri 5pm`, `@tomorrow`, `#project`, `x3`).
@@ -449,6 +455,7 @@ command-center/
       src/widgets/              one folder per module + REGISTRY
       src/phone/                phone access: web server, JSON API, bridge to the window (assistant, refresh)
       phone/                    the phone app (index.html, app.js, app.css), embedded in the exe
+  android/                      Android app: WebView onto the PC, Wi-Fi discovery (built by .github/workflows/android.yml)
 ```
 
 **Why there are no loading spinners:** the `Store` reads SQLite synchronously during render. Local queries take microseconds, so there's nothing to wait for. Each read subscribes the component to a revision signal, and each write bumps it, so every view showing data re-renders after a change.
