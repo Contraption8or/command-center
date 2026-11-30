@@ -1,10 +1,13 @@
-# Builds the Android app (android/) and attaches command-center.apk to each release.
+﻿# Builds the Android app (android/) and attaches command-center.apk to each release.
 name: Android app
 
 on:
   release:
     types: [published]
   workflow_dispatch:
+  # Test builds from a branch (the APK is kept as a workflow artifact).
+  push:
+    branches: ['android-*']
 
 permissions:
   contents: write
