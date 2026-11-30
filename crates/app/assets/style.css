@@ -871,3 +871,14 @@ body.tab-dragging .rail-btn .tip { opacity: 0 !important; }
 .tp-col::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 6px; }
 .tp-col::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
 .tp-col::-webkit-scrollbar-track, .tp-col::-webkit-scrollbar-button { display: none; background: transparent; }
+
+/* Settings → Phone */
+.phone-pair { align-items: flex-start; }
+.phone-pair .value { align-items: flex-start; gap: 16px; }
+.qr { background: #fff; border-radius: 10px; padding: 6px; line-height: 0; }
+.qr svg { width: 176px; height: 176px; }
+.phone-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.phone-addr { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--text); text-align: left; }
+.phone-addr.on { border-color: var(--accent); background: var(--accent-soft); }
+.phone-code { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.mono { font: 12.5px "Cascadia Mono", Consolas, monospace; }

@@ -93,7 +93,7 @@ mod registry {
 
 /// Minimal PNG encoder (stored, uncompressed deflate) for the notification icon.
 #[cfg(windows)]
-fn png(rgba: &[u8], size: u32) -> Vec<u8> {
+pub(crate) fn png(rgba: &[u8], size: u32) -> Vec<u8> {
     fn crc32(data: &[u8]) -> u32 {
         let mut crc = !0u32;
         for &b in data {

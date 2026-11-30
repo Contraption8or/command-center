@@ -43,6 +43,7 @@ pub fn Shell() -> Element {
         }
     });
     crate::reminders::use_reminders();
+    crate::phone::use_phone_bridge();
     keys::use_key_bridge();
     keys::use_global_quick_add();
     crate::window_state::use_window_persistence();

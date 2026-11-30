@@ -1,6 +1,6 @@
 //! Today's tasks: overview card and full view (today + upcoming days).
 
-mod list;
+pub(crate) mod list;
 
 pub use list::{day_label, AddTask, TaskList};
 

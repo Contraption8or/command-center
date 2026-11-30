@@ -101,6 +101,7 @@ pub fn Settings() -> Element {
             super::layout_editor::LayoutEditor {}
             crate::widgets::assistant::AssistantSettings {}
             ReminderSettings {}
+            PhoneSettings {}
             div { class: "panel",
                 h3 { "Shortcuts" }
                 div { class: "row",
@@ -367,6 +368,62 @@ fn ReminderSettings() -> Element {
                     div { class: "value",
                         span { class: "chip warn", "Windows notifications are turned off" }
                         button { class: "btn", onclick: move |_| { let _ = std::process::Command::new("explorer").arg("ms-settings:notifications").spawn(); }, "Open Windows settings" }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[component]
+fn PhoneSettings() -> Element {
+    use crate::phone;
+    let store = use_store();
+    let on = store.read(|db| db.setting(phone::ENABLED_KEY)).as_deref() == Some("1");
+    let token = store.read(|db| db.setting(phone::TOKEN_KEY)).unwrap_or_default();
+    let addrs = use_hook(phone::addresses);
+    let mut pick = use_signal(|| 0usize);
+    let (s_on, s_off, s_new) = (store.clone(), store.clone(), store.clone());
+    let chosen = addrs.get(pick()).or(addrs.first()).cloned();
+    let qr = chosen.as_ref().filter(|_| on && !token.is_empty()).and_then(|(_, ip)| {
+        let code = qrcode::QrCode::new(phone::url_for(ip, &token)).ok()?;
+        Some(code.render::<qrcode::render::svg::Color>().min_dimensions(176, 176).quiet_zone(true).dark_color(qrcode::render::svg::Color("#000000")).light_color(qrcode::render::svg::Color("#ffffff")).build())
+    });
+    let has_tailscale = addrs.iter().any(|(l, _)| *l == "Tailscale");
+    rsx! {
+        div { class: "panel",
+            h3 { "Phone" }
+            div { class: "row",
+                span { class: "label", "Phone access" }
+                div { class: "value",
+                    div { class: "seg",
+                        button { class: if on { "on" }, onclick: move |_| s_on.set_setting(phone::ENABLED_KEY, "1"), "On" }
+                        button { class: if !on { "on" }, onclick: move |_| s_off.set_setting(phone::ENABLED_KEY, "0"), "Off" }
+                    }
+                    if on && !phone::is_running() { span { class: "chip warn", "Not running" } }
+                }
+            }
+            if on {
+                div { class: "row phone-pair",
+                    span { class: "label", "Pair a phone" }
+                    div { class: "value",
+                        if let Some(svg) = qr { div { class: "qr", dangerous_inner_html: "{svg}" } }
+                        div { class: "phone-info",
+                            for (n, (label, ip)) in addrs.iter().enumerate() {
+                                button { key: "{ip}", class: if n == pick() { "phone-addr on" } else { "phone-addr" }, onclick: move |_| pick.set(n),
+                                    span { class: "muted small", "{label}" }
+                                    span { class: "mono", "http://{ip}:{phone::PORT}" }
+                                }
+                            }
+                            if addrs.is_empty() { span { class: "chip warn", "Not connected to a network" } }
+                            if !has_tailscale { span { class: "muted small", "Tailscale: not connected" } }
+                            div { class: "phone-code",
+                                span { class: "muted small", "Code" }
+                                span { class: "mono", "{phone::pretty_token(&token)}" }
+                                button { class: "btn", title: "Paired phones will need the new code",
+                                    onclick: move |_| s_new.set_setting(phone::TOKEN_KEY, &phone::new_token()), "New code" }
+                            }
+                        }
                     }
                 }
             }

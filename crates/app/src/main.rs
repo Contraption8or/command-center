@@ -6,6 +6,7 @@ mod icon_art;
 mod icons;
 mod layout;
 mod notify;
+mod phone;
 mod reminders;
 mod shell;
 mod state;

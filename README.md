@@ -12,6 +12,7 @@ A local-first personal dashboard for Windows. One window shows your tasks, upcom
 - [First run](#first-run)
 - [Overview and window](#overview-and-window)
 - [Modules](#modules): [Tasks](#tasks) · [Upcoming events](#upcoming-events) · [Habits & goals](#habits--goals) · [Projects](#projects) · [Quick notes](#quick-notes)
+- [Phone](#phone)
 - [Command palette and quick add](#command-palette-and-quick-add)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Data, backups and sample data](#data-backups-and-sample-data)
@@ -255,6 +256,37 @@ Chat with Claude about your plans (`Ctrl+7`, the ✦ icon in the rail, or `Ctrl+
 
 **Errors:** a rejected key, an empty balance, rate limits and overload each show a plain message in the chat. Temporary failures are retried automatically (twice) before you see them.
 
+## Phone
+
+Command Center can serve a phone-sized version of itself to your phone. It works on the same data as the PC, so anything you add or change on either one shows up on the other within a second. There's nothing to install from an app store: the phone app is a web page the PC app serves.
+
+**Turn it on:** **Settings → Phone → Phone access → On**.
+- **Firewall prompt:** the first time, Windows asks whether Command Center may use the network. Allow it on **private networks**. If you click Cancel, the phone can't connect; to fix that later, allow `command-center.exe` in *Windows Security → Firewall & network protection → Allow an app through firewall*.
+- **Pair:** scan the QR code with the phone's camera and open the link. That pairs the phone. You can also open the address shown and type the code instead. **New code** unpairs every phone.
+- **Home screen:** in Chrome on Android, open the ⋮ menu → *Add to Home screen*, so it opens like an app.
+
+**What's on the phone:**
+- **Today:** today's tasks, the next 7 days, habits, goals, active projects, spending and recent notes. The **+** button is quick add, with the same syntax as the PC (`e` events, `n` notes, `!fri 5pm`, `@tomorrow`, `#project`, `x3`).
+- **Tasks:** today and upcoming. Check off tasks or steps, use ← to move a task to today, and tap a task to edit everything the PC editor has: due date and time, list day, project, steps, daily reminder, reward (with the reminder preview), notes, order and delete.
+- **Calendar:** an agenda (7 or 14 days) and a month view, with task deadlines. Add, edit, recolor, check off or delete events. Each event shows its time in your saved timezones and has the Discord copy buttons.
+- **Notes:** search, read (tap a checkbox to tick it), edit in Markdown, pin, link to a project and delete.
+- **More:**
+  - **Habits & goals:** check-ins, the 26-week heatmap (tap a day to fix it), stats, and adding or editing habits and goals.
+  - **Projects:** status, next action, description, color, progress, and the project's tasks and notes.
+  - **Assistant:** the same conversation as the PC. It runs on the PC with the PC's key; you approve or skip its suggestions from the phone.
+  - **Timezones** and the phone's own **theme** (or *Same as PC*).
+- **Delete** shows **Undo** for 7 seconds, as on the PC.
+
+**Away from home (Tailscale):** on your home Wi-Fi the phone connects directly. To use it anywhere, install [Tailscale](https://tailscale.com/download) on the PC and the phone and sign in to the same account on both. Settings → Phone then also shows a *Tailscale* address; pair using that one, and it works at home and away.
+
+**Good to know:**
+- **The PC must be on** with Command Center running. When the phone can't reach it, a banner says so, and the phone reconnects by itself.
+- **Reminders still go off on the PC.** The phone doesn't show notifications, because browsers only allow them on HTTPS pages.
+- **Home network address:** it can change when your router gives the PC a new one. If it does, pair again from Settings, or use Tailscale, whose address doesn't change.
+- **Pickers:** the phone uses Android's own date and time pickers, which follow the phone's light or dark mode.
+- **Not on the phone:** the week time grid with dragging, editing an event in another zone's time, the dashboard layout editor, and PC-only settings (data folder, backups, hotkey).
+- **Security:** only paired phones can read or change anything. The code is 12 characters, and after 20 wrong tries the PC refuses all phone requests for a few minutes. Traffic on your home network isn't encrypted; over Tailscale it is.
+
 ## Command palette and quick add
 
 - **Command palette** (`Ctrl+K`):
@@ -415,9 +447,13 @@ command-center/
       assets/calendar.css       week/month grid, timezone panel and time-menu styles
       assets/assistant.css      Claude chat, proposal cards
       src/widgets/              one folder per module + REGISTRY
+      src/phone/                phone access: web server, JSON API, bridge to the window (assistant, refresh)
+      phone/                    the phone app (index.html, app.js, app.css), embedded in the exe
 ```
 
 **Why there are no loading spinners:** the `Store` reads SQLite synchronously during render. Local queries take microseconds, so there's nothing to wait for. Each read subscribes the component to a revision signal, and each write bumps it, so every view showing data re-renders after a change.
+
+**Phone sync:** the phone server keeps its own SQLite connection to the same file. Its writes tell the window to re-read (a revision bump without writing), and every write on either side wakes the phones' long-poll (`/api/wait`), so both stay current without polling the database.
 
 ## Adding a widget
 

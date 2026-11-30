@@ -41,7 +41,15 @@ impl Store {
         }
         let mut rev = self.rev;
         rev += 1;
+        crate::phone::bump();
         out
+    }
+
+    /// Re-render everything that read data, without writing (another connection, such as
+    /// the phone server, changed the database).
+    pub fn touch(&self) {
+        let mut rev = self.rev;
+        rev += 1;
     }
 
     pub fn setting(&self, key: &str) -> Option<String> {
