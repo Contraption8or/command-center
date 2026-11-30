@@ -377,6 +377,11 @@ fn handle(mut rq: tiny_http::Request, db: &Mutex<cc_core::Db>) {
         }
         _ => {}
     }
+    // Lets the Android app find this PC on the Wi-Fi. Says nothing about the data.
+    if path == "/api/hello" {
+        let name = std::env::var("COMPUTERNAME").unwrap_or_default();
+        return respond_json(rq, 200, &json!({ "app": "command-center", "name": name, "version": env!("CARGO_PKG_VERSION") }));
+    }
     if !path.starts_with("/api/") {
         return respond(rq, 404, "text/plain", b"Not found".to_vec());
     }

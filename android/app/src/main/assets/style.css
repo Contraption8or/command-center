@@ -1,0 +1,23 @@
+:root { --bg:#0e1014; --surface:#15181e; --surface-2:#1b1f27; --border:#262b36; --text:#e6e8ee; --text-2:#a3a9b7; --text-3:#6b7282; --accent:#7c8cff; --bad:#f87171; color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, Roboto, sans-serif; }
+main { max-width: 420px; margin: 0 auto; padding: 9vh 20px 32px; display: flex; flex-direction: column; gap: 14px; }
+h1 { font-size: 22px; margin: 4px 0 0; }
+p { margin: 0; color: var(--text-2); }
+.logo { width: 56px; height: 56px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 6px 14px; }
+.pc { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: 0; border-top: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; }
+.pc:first-child { border-top: 0; }
+.pc b { font-weight: 600; display: block; }
+.pc span { color: var(--text-2); font-size: 13px; }
+.pc .go { margin-left: auto; color: var(--accent); font-weight: 600; }
+.status { color: var(--text-3); font-size: 13px; padding: 10px 0; }
+label { font-size: 12.5px; color: var(--text-2); font-weight: 600; }
+input { width: 100%; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 12px; outline: none; }
+input:focus { border-color: var(--accent); }
+.row { display: flex; gap: 8px; }
+button.btn { font: inherit; font-weight: 600; font-size: 14px; border-radius: 10px; padding: 11px 16px; border: 1px solid var(--border); background: #232833; color: var(--text); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hint { font-size: 12.5px; color: var(--text-3); }
+.spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--text-3); border-top-color: transparent; border-radius: 50%; animation: s 0.8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+@keyframes s { to { transform: rotate(360deg); } }

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <img class="logo" src="icon.png" alt="">
+  <h1>Connect to your PC</h1>
+  <p>Turn on Settings → Phone in Command Center on your PC, with this phone on the same Wi-Fi.</p>
+  <div class="card" id="list"><div class="status" id="status"><span class="spin"></span>Looking for your PC…</div></div>
+  <button class="btn" id="again" hidden>Search again</button>
+  <label for="addr">Or type its address</label>
+  <div class="row">
+    <input id="addr" placeholder="192.168.1.20 or a Tailscale name" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="go">
+    <button class="btn primary" id="go">Connect</button>
+  </div>
+  <p class="hint">The addresses are listed under Settings → Phone on the PC.</p>
+</main>
+<script>
+const list = document.getElementById('list'), status = document.getElementById('status'), again = document.getElementById('again');
+const seen = new Set();
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function found(ip, name) {
+  if (seen.has(ip)) return;
+  seen.add(ip);
+  const b = document.createElement('button');
+  b.className = 'pc';
+  b.innerHTML = `<div><b>${esc(name || 'Command Center')}</b><span>${esc(ip)}</span></div><span class="go">Connect</span>`;
+  b.onclick = () => CCApp.connect(ip);
+  list.insertBefore(b, status);
+}
+function scanDone(networks) {
+  status.innerHTML = seen.size ? '' : networks ? "Didn't find it. Is Phone access on, and is the phone on the same Wi-Fi?" : 'Not connected to Wi-Fi.';
+  status.style.display = seen.size ? 'none' : '';
+  again.hidden = false;
+}
+function scan() {
+  again.hidden = true;
+  status.style.display = '';
+  status.innerHTML = '<span class="spin"></span>Looking for your PC…';
+  CCApp.scan();
+}
+again.onclick = scan;
+const addr = document.getElementById('addr');
+addr.value = CCApp.host().replace(/:47821$/, '');
+document.getElementById('go').onclick = () => { if (addr.value.trim()) CCApp.connect(addr.value); };
+addr.onkeydown = (e) => { if (e.key === 'Enter' && addr.value.trim()) CCApp.connect(addr.value); };
+CCApp.setColors('#0e1014', false);
+scan();
+</script>
+</body>
+</html>

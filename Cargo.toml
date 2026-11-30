@@ -1,9 +1,9 @@
-[workspace]
+﻿[workspace]
 resolver = "2"
 members = ["crates/core", "crates/app"]
 
 [workspace.package]
-version = "0.7.0"
+version = "0.7.1"
 edition = "2021"
 
 [workspace.dependencies]

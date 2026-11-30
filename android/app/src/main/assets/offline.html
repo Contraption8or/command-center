@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <img class="logo" src="icon.png" alt="">
+  <h1>Can't reach your PC</h1>
+  <p>Command Center needs to be running on your PC, with Settings → Phone on. Away from home, Tailscale has to be connected.</p>
+  <p class="hint" id="host"></p>
+  <div class="row">
+    <button class="btn primary" id="retry">Try again</button>
+    <button class="btn" id="change">Change PC</button>
+  </div>
+</main>
+<script>
+document.getElementById('host').textContent = CCApp.host();
+document.getElementById('retry').onclick = () => CCApp.retry();
+document.getElementById('change').onclick = () => CCApp.changePc();
+CCApp.setColors('#0e1014', false);
+// Try again by itself every few seconds, so it reconnects when the PC wakes up.
+setInterval(() => CCApp.retry(), 8000);
+</script>
+</body>
+</html>
