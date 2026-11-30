@@ -1,4 +1,4 @@
-﻿// Command Center for Android: a full-screen window onto the copy running on your PC.
+// Command Center for Android: a full-screen window onto the copy running on your PC.
 // Built by .github/workflows/android.yml; version comes from the workspace Cargo.toml.
 plugins {
     id 'com.android.application'
