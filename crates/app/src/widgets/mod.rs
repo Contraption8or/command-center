@@ -11,6 +11,7 @@ pub mod events;
 pub mod habits;
 pub mod notes;
 pub mod projects;
+pub mod routine;
 pub mod spending;
 pub mod tasks;
 
@@ -53,6 +54,7 @@ pub static REGISTRY: &[&WidgetDef] = &[
     &spending::DEF,
     &notes::DEF,
     &assistant::DEF,
+    &routine::DEF,
 ];
 
 pub fn get(id: &str) -> Option<&'static WidgetDef> {

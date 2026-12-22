@@ -137,3 +137,25 @@
 .ev-row.deadline .ev-time { color: var(--warn); }
 .ev-flag { width: 14px; height: 14px; margin: 0 -3px; flex: none; display: grid; place-items: center; color: var(--warn); }
 .ev-flag .icon { width: 12px; height: 12px; }
+
+/* ---- weekly routine ------------------------------------------------------ */
+/* Behind the events in the week view; clicks and drags go through to the day. */
+.wk-routine {
+  position: absolute; left: 0; right: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  display: flex; flex-direction: column; padding: 3px 6px; font-size: 11px; line-height: 1.3; color: var(--text-3);
+  background: color-mix(in srgb, var(--ec, var(--accent)) 9%, transparent);
+  border-left: 3px solid color-mix(in srgb, var(--ec, var(--accent)) 40%, transparent);
+  border-bottom: 1px solid var(--surface);
+}
+.wk-routine-title { font-weight: 600; }
+.wk.rt .wk-ev:not(.short) .wk-ev-title { white-space: normal; }
+.wk.rt .wk-ev.tight { padding-top: 2px; font-size: 11.5px; line-height: 1.2; }
+.wk.rt .wk-dayhead.today .wk-dow { color: #fff; background: var(--accent); border-radius: 999px; padding: 1px 9px; }
+.rt-block-detail { overflow-wrap: anywhere; }
+.rt-detail { margin-left: 8px; color: var(--text-3); }
+.rt-scope { align-self: flex-start; }
+.rt-days { display: flex; gap: 5px; }
+.rt-day { flex: 1; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-3); border-radius: 7px; padding: 5px 0; font-size: 12px; font-weight: 600; transition: background-color .14s, color .14s; }
+.rt-day:hover:not(:disabled) { border-color: var(--accent); }
+.rt-day.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.rt-day:disabled { opacity: 1; cursor: default; box-shadow: inset 0 0 0 1.5px var(--accent); }

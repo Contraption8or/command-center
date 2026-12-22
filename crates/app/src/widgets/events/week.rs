@@ -4,16 +4,28 @@
 //! Pointer handling runs in a small script on the grid (exact pixel maths, a live preview
 //! while dragging) and sends the result back here as `create:…`, `place:…` or `select:…`.
 
-use super::{color_var, create_at, SELECTED};
+use super::{color_style, color_var, create_at, SELECTED};
 use crate::state::use_ui;
 use crate::store::use_store;
 use cc_core::model::events::{self, Event};
 use cc_core::model::habits::week_start;
+use cc_core::model::routine;
 use chrono::{Datelike, Duration, Local, NaiveDate, Timelike};
 use dioxus::prelude::*;
 
 /// Pixel height of one hour (also in CSS as --hour).
-const HOUR_PX: i64 = 48;
+pub(crate) const HOUR_PX: i64 = 48;
+
+/// The pointer script for a time grid whose ids start with `prefix` (the week view and the
+/// routine can be on screen together in split view).
+pub(crate) fn grid_js(prefix: &str) -> String {
+    ["grid", "scroll", "overlay"].iter().fold(CAL_JS.to_string(), |js, id| js.replace(&format!("getElementById('wk-{id}')"), &format!("getElementById('{prefix}-{id}')")))
+}
+
+/// Label beside the grid's hour lines.
+pub(crate) fn hour_label(h: u32, h12: bool) -> String {
+    if h12 { format!("{} {}", if h % 12 == 0 { 12 } else { h % 12 }, if h < 12 { "AM" } else { "PM" }) } else { format!("{h}:00") }
+}
 
 const CAL_JS: &str = r#"
 const SNAP = 15, MIN_PX = 4;
@@ -28,7 +40,7 @@ if (grid) {
   const overlay = document.getElementById('wk-overlay');
   // Start the view around the working day (or an hour before now, if today is shown).
   const nowLine = grid.querySelector('.wk-now');
-  const startMin = nowLine ? Math.max(0, +nowLine.dataset.min - 90) : 7.5 * 60;
+  const startMin = grid.dataset.from ? +grid.dataset.from : nowLine ? Math.max(0, +nowLine.dataset.min - 90) : 7.5 * 60;
   scroll.scrollTop = startMin / 1440 * grid.getBoundingClientRect().height;
 
   const minutesIn = (col, y) => {
@@ -130,14 +142,14 @@ fn span_on(e: &Event, day: NaiveDate) -> (i64, i64) {
     (s, end.max(s + 15).min(1440))
 }
 
-/// Side-by-side lanes for overlapping events: (event, start, end, lane, lanes in cluster).
-fn lay_out(mut items: Vec<(Event, i64, i64)>) -> Vec<(Event, i64, i64, usize, usize)> {
+/// Side-by-side lanes for overlapping items: (item, start, end, lane, lanes in cluster).
+pub(crate) fn lay_out<T>(mut items: Vec<(T, i64, i64)>) -> Vec<(T, i64, i64, usize, usize)> {
     items.sort_by_key(|(_, s, e)| (*s, -*e));
     let mut out = Vec::new();
-    let mut cluster: Vec<(Event, i64, i64, usize)> = Vec::new();
+    let mut cluster: Vec<(T, i64, i64, usize)> = Vec::new();
     let mut lane_ends: Vec<i64> = Vec::new();
     let mut cluster_end = -1;
-    let flush = |cluster: &mut Vec<(Event, i64, i64, usize)>, lanes: usize, out: &mut Vec<_>| {
+    let flush = |cluster: &mut Vec<(T, i64, i64, usize)>, lanes: usize, out: &mut Vec<_>| {
         for (e, s, en, l) in cluster.drain(..) {
             out.push((e, s, en, l, lanes));
         }
@@ -171,6 +183,8 @@ pub fn WeekView(anchor: NaiveDate) -> Element {
     let days: Vec<NaiveDate> = (0..7).map(|i| monday + Duration::days(i)).collect();
     let list = store.read(|db| events::between(db, monday, monday + Duration::days(6)));
     let deadlines = store.read(|db| cc_core::model::tasks::due_between(db, monday, monday + Duration::days(6)));
+    // The weekly routine, drawn quietly behind the events.
+    let blocks = store.read(|db| if super::routine_shown(db) { routine::list(db) } else { Vec::new() });
     // Re-render every minute (the shell's clock ticks), so the now-line and past states move.
     let _minute = *ui.clock.read();
     let now = Local::now().naive_local();
@@ -181,7 +195,7 @@ pub fn WeekView(anchor: NaiveDate) -> Element {
     use_future(move || {
         let store = s_js.clone();
         async move {
-            let mut bridge = document::eval(CAL_JS);
+            let mut bridge = document::eval(&grid_js("wk"));
             while let Ok(msg) = bridge.recv::<String>().await {
                 let p: Vec<&str> = msg.split(':').collect();
                 let date = |s: &str| NaiveDate::parse_from_str(s, "%Y-%m-%d").ok();
@@ -209,9 +223,6 @@ pub fn WeekView(anchor: NaiveDate) -> Element {
         }
     });
 
-    let hour_label = |h: u32| {
-        if h12 { format!("{} {}", if h % 12 == 0 { 12 } else { h % 12 }, if h < 12 { "AM" } else { "PM" }) } else { format!("{h}:00") }
-    };
     let selected = SELECTED();
 
     rsx! {
@@ -252,7 +263,7 @@ pub fn WeekView(anchor: NaiveDate) -> Element {
                 div { class: "wk-body", id: "wk-grid", "data-h12": if h12 { "1" } else { "0" },
                     div { class: "wk-hours",
                         for h in 0..24u32 {
-                            div { key: "{h}", class: "wk-hour", if h > 0 { span { "{hour_label(h)}" } } }
+                            div { key: "{h}", class: "wk-hour", if h > 0 { span { "{hour_label(h, h12)}" } } }
                         }
                     }
                     for d in days.iter().copied() {
@@ -265,6 +276,15 @@ pub fn WeekView(anchor: NaiveDate) -> Element {
                             let placed = lay_out(items);
                             rsx! {
                                 div { key: "{d}", class: if d == today { "wk-col today" } else { "wk-col" }, "data-date": "{d}",
+                                    for b in blocks.iter().filter(|b| b.weekday == routine::weekday(d)).cloned() {
+                                        div {
+                                            key: "r{b.id}",
+                                            class: "wk-routine",
+                                            style: "top: {b.start * HOUR_PX / 60}px; height: {(b.end - b.start) * HOUR_PX / 60}px; {color_style(b.color.as_deref())}",
+                                            span { class: "wk-routine-title", "{b.title}" }
+                                            if !b.detail.is_empty() && b.end - b.start >= 60 { span { class: "wk-routine-detail", "{b.detail}" } }
+                                        }
+                                    }
                                     for (e, s, en, lane, lanes) in placed {
                                         {
                                             let top = s * HOUR_PX / 60;

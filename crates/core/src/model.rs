@@ -6,6 +6,7 @@ pub mod goals;
 pub mod habits;
 pub mod notes;
 pub mod projects;
+pub mod routine;
 pub mod tasks;
 
 use crate::db::Db;

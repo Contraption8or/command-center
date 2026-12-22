@@ -5,7 +5,7 @@ mod month;
 mod tzpanel;
 
 pub use tzpanel::load_zones;
-mod week;
+pub(crate) mod week;
 
 use super::{Hit, WidgetDef};
 use crate::icons::{self, Icon};
@@ -224,7 +224,8 @@ fn full() -> Element {
     let anchor = ANCHOR().unwrap_or(today);
     let range = RANGE().unwrap_or(14);
     let selected = SELECTED().and_then(|id| store.read(|db| events::get(db, id)));
-    let (s_new, s_range, s_view) = (store.clone(), store.clone(), store.clone());
+    let with_routine = store.read(routine_shown);
+    let (s_new, s_range, s_view, s_rt) = (store.clone(), store.clone(), store.clone(), store.clone());
 
     // Title and step for the ‹ › buttons.
     let (title, step) = match view {
@@ -276,6 +277,16 @@ fn full() -> Element {
                             button { class: "btn small-btn", onclick: move |_| *ANCHOR.write() = None, "Today" }
                             button { class: "icon-btn", title: "Next", onclick: move |_| shift(1), Icon { d: icons::ARROW_RIGHT } }
                             span { class: "cal-title", "{title}" }
+                        }
+                    }
+                    if view == CalView::Week {
+                        div { class: "seg small",
+                            button {
+                                class: if with_routine { "on" },
+                                title: if with_routine { "Hide the routine" } else { "Show the routine" },
+                                onclick: move |_| s_rt.set_setting(ROUTINE_KEY, if with_routine { "0" } else { "1" }),
+                                "Routine"
+                            }
                         }
                     }
                     div { class: "grow" }
@@ -375,7 +386,18 @@ fn heading(day: NaiveDate, today: NaiveDate) -> String {
 
 /// Inline CSS for an event's colour (`--ec`), empty for the default accent.
 pub(crate) fn color_var(e: &Event) -> String {
-    e.color.as_deref().map(|c| format!("--ec: {c};")).unwrap_or_default()
+    color_style(e.color.as_deref())
+}
+
+pub(crate) fn color_style(color: Option<&str>) -> String {
+    color.map(|c| format!("--ec: {c};")).unwrap_or_default()
+}
+
+const ROUTINE_KEY: &str = "events.routine";
+
+/// Whether the week view shows the routine behind the events (on unless turned off).
+pub(crate) fn routine_shown(db: &cc_core::Db) -> bool {
+    db.setting(ROUTINE_KEY).as_deref() != Some("0")
 }
 
 /// Colour swatches for one event: "Default" (the theme accent) plus the shared palette.

@@ -67,7 +67,7 @@ cargo test --workspace             # unit tests (all core logic is tested withou
 
 ## Overview and window
 
-- **Overview** (`Ctrl+0`): a grid with one card per module. Click ↗ on a card, its icon in the side rail, or `Ctrl+1…6` to open the module's full view. `Esc` goes back.
+- **Overview** (`Ctrl+0`): a grid with one card per module. Click ↗ on a card, its icon in the side rail, or `Ctrl+1…8` to open the module's full view. `Esc` goes back.
 - **Split view:** drag a module's icon in the side rail onto another module's icon to show both side by side, each in its own pane (the one you dropped on stays left). Drag an icon onto the open module to put it beside it, or onto a pane to replace that pane (dropping the other pane's module swaps them). Drag the divider to resize; its position is remembered. Each pane's ↗ shows that module alone and × closes the pane. Clicking a rail icon goes back to a single module.
 - **Customize the dashboard** by clicking the ✎ pencil in the top bar of the overview (or `Ctrl+K` → *Customize dashboard*). The cards stay live while you arrange them, so you see exactly what you'll get:
   - **Move:** drag a card anywhere. The others reflow around it as you go.
@@ -116,6 +116,7 @@ cargo test --workspace             # unit tests (all core logic is tested withou
     - **Drag on empty space** to create an event over that time range, in 15-minute steps. A single click makes a one-hour event. The new event opens in the editor with its title selected.
     - **Drag an event** to move it, including to another day. **Drag its bottom edge** to change the end time. Click it to open it.
     - Overlapping events sit side by side.
+    - Your weekly routine is drawn faintly behind the events. The **Routine** button hides or shows it.
   - **Month:** six weeks with up to three events per day plus "+N more".
     - **Double-click** a day to add an event at 9:00.
     - Click a day number or "+N more" to open that week.
@@ -218,6 +219,17 @@ Connecting Google means implementing `EventSource` for the Calendar API (OAuth s
 - **Title:** a note's title is its first line, with Markdown symbols stripped.
 - **Search:** `Ctrl+F` in the notes view searches note text and project names.
 - **Delete:** with Undo.
+
+### Weekly routine
+
+Time blocks that repeat every week (`Ctrl+8`). It starts with a base week: two three-hour work blocks each weekday, with weekends free.
+
+- **Card:** what's on now and what's left today.
+- **Full view:** a Monday–Sunday grid. **Drag on empty space** to add a block, **drag a block** to move it, and **drag its bottom edge** to change its end.
+- **Editor:** name, times, what it's for on that day, which days it repeats on, and a color. For a block on several days, **Change it on** picks whether edits, drags and Delete apply to all of them or just that day. What it's for is always per day.
+- Changing a block on just one day makes it separate from the others. Dropping a block on another day moves only that one.
+- **Reset** goes back to the base week. Moves, deletes and resets can be undone.
+- On your phone, today's blocks are on the Today screen, and the whole week can be edited under **More → Routine**.
 
 ### Claude assistant
 
@@ -337,7 +349,7 @@ e Rent due @2026-12-01              all-day event (no time given)
 | `Ctrl+J` | Quick add |
 | `Ctrl+Alt+Space` *(default, configurable)* | **Global** quick add, from any app |
 | `Ctrl+0` | Overview |
-| `Ctrl+1` … `Ctrl+7` | Tasks · Upcoming · Habits & goals · Projects · Spending · Notes · Claude |
+| `Ctrl+1` … `Ctrl+8` | Tasks · Upcoming · Habits & goals · Projects · Spending · Notes · Claude · Routine |
 | `Ctrl+N` | New note |
 | `Ctrl+F` | Search notes (in the notes view) |
 | `Ctrl+,` | Settings |
@@ -431,6 +443,7 @@ command-center/
       src/model/projects.rs     projects, task-based progress, delete/undo with re-linking
       src/model/events.rs       events, day ranges, multi-day and overnight handling
       src/model/habits.rs       habits, check-ins, daily/weekly streaks and rates
+      src/model/routine.rs      weekly routine blocks, repeats, the base week
       src/model/goals.rs        goals, percent, pace, needed-per-week
       src/calendar.rs           EventSource trait + sync() for external calendars
       src/tz.rs                 time zone conversion, Discord <t:…> timestamps

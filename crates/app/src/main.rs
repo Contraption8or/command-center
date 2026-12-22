@@ -43,6 +43,9 @@ fn main() {
     if let Err(e) = seed::ensure(&mut db, today) {
         eprintln!("sample data not inserted: {e:#}");
     }
+    if let Err(e) = cc_core::model::routine::ensure(&mut db) {
+        eprintln!("base routine not added: {e:#}");
+    }
     if let Err(e) = cc_core::model::tasks::carry_over(&mut db, today) {
         eprintln!("carry-over failed: {e:#}");
     }

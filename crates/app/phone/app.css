@@ -138,6 +138,14 @@ a.btn { text-decoration: none; color: inherit; }
 .ev .ev-title .icon { width: 15px; height: 15px; color: var(--warn); }
 .ev .ev-title .icon.ok { color: var(--good); }
 
+/* Routine */
+.ev .b-detail { overflow-wrap: anywhere; }
+.day-pick { display: flex; gap: 6px; }
+.day-pick button { flex: 1; padding: 9px 0; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-3); font-size: 13px; font-weight: 600; }
+.day-pick button.on { background: var(--accent-soft); color: var(--text); border-color: var(--accent); }
+.day-pick button.own { box-shadow: inset 0 -2px 0 var(--accent); }
+.day-pick.tabs { margin-bottom: 12px; }
+
 /* Month grid */
 .month-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
 .month-head h2 { font-size: 16px; margin: 0 auto 0 2px; }

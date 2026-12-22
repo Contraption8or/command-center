@@ -3,7 +3,7 @@
 
 use super::ToUi;
 use anyhow::{anyhow, bail, Result};
-use cc_core::model::{self, events, goals, habits, notes, projects, tasks};
+use cc_core::model::{self, events, goals, habits, notes, projects, routine, tasks};
 use cc_core::quick_add::{self, QuickAdd};
 use cc_core::Db;
 use chrono::{Duration, NaiveDate, NaiveTime};
@@ -14,6 +14,11 @@ const ZONES_KEY: &str = "tz.zones";
 
 fn date(d: NaiveDate) -> String {
     d.to_string()
+}
+
+fn minutes(t: NaiveTime) -> i64 {
+    use chrono::Timelike;
+    (t.hour() * 60 + t.minute()) as i64
 }
 
 fn time(t: NaiveTime) -> String {
@@ -72,6 +77,22 @@ fn event_json(e: &events::Event, h12: bool) -> Value {
         "done": e.done,
         "label": e.time_label(h12),
         "unix": cc_core::tz::unix(e.starts_at),
+    })
+}
+
+fn block_json(b: &routine::Block, h12: bool) -> Value {
+    json!({
+        "id": b.id,
+        "group": b.group,
+        "weekday": b.weekday,
+        "start_min": b.start,
+        "end_min": b.end,
+        "start": time(routine::min_time(b.start)),
+        "end": time(routine::min_time(b.end)),
+        "title": b.title,
+        "detail": b.detail,
+        "color": b.color,
+        "label": b.time_label(h12),
     })
 }
 
@@ -193,6 +214,7 @@ pub fn state(db: &mut Db, from: Option<NaiveDate>, to: Option<NaiveDate>) -> Val
         "upcoming": tasks::upcoming(db, today).iter().map(task_json).collect::<Vec<_>>(),
         "events": events::between(db, from, to).iter().map(|e| event_json(e, h12)).collect::<Vec<_>>(),
         "deadlines": tasks::due_between(db, from, to).iter().map(task_json).collect::<Vec<_>>(),
+        "routine": routine::list(db).iter().map(|b| block_json(b, h12)).collect::<Vec<_>>(),
         "habits": habits::list(db, true).iter().map(|h| habit_json(h, today)).collect::<Vec<_>>(),
         "goals": goals::list(db).iter().map(|g| goal_json(g, today)).collect::<Vec<_>>(),
         "projects": projects::list(db).iter().map(project_json).collect::<Vec<_>>(),
@@ -220,6 +242,8 @@ enum Undo {
     Goal(goals::Goal, String),
     Project(projects::Deleted),
     Note(notes::Note),
+    Blocks(Vec<routine::Block>),
+    Routine(Vec<routine::Block>),
 }
 
 fn undo_slot() -> &'static Mutex<Option<Undo>> {
@@ -432,6 +456,44 @@ pub fn op(db: &mut Db, v: &Value) -> Result<Outcome> {
             wrote(Value::Null)
         }
 
+        // --- weekly routine -------------------------------------------------------------
+        "routine.add" => {
+            let mins = |k: &str| -> Result<i64> { opt_time(v, k)?.map(minutes).ok_or_else(|| anyhow!("Pick a start and end time")) };
+            let (start, end) = (mins("start")?, mins("end")?);
+            let id = routine::add(db, i(v, "weekday")?, start, if end == 0 { routine::DAY_MIN } else { end }, s(v, "title"))?;
+            routine::set_detail(db, id, s(v, "detail"))?;
+            wrote(json!(id))
+        }
+        "routine.set" => {
+            let id = i(v, "id")?;
+            let all = v["all"].as_bool().unwrap_or(false);
+            let at = |v: &Value| -> Result<i64> { opt_time(v, "value")?.map(minutes).ok_or_else(|| anyhow!("Pick a time")) };
+            match s(v, "field") {
+                "title" => drop(routine::set_title(db, id, s(v, "value"), all)?),
+                "detail" => routine::set_detail(db, id, s(v, "value"))?,
+                "start" => drop(routine::set_start(db, id, at(v)?, all)?),
+                "end" => drop(routine::set_end(db, id, at(v)?, all)?),
+                "color" => drop(routine::set_color(db, id, v["value"].as_str(), all)?),
+                f => bail!("unknown block field {f}"),
+            }
+            wrote(Value::Null)
+        }
+        "routine.day" => {
+            let gone = routine::set_day(db, i(v, "id")?, i(v, "weekday")?, v["on"].as_bool().unwrap_or(true))?;
+            if gone.is_empty() { wrote(Value::Null) } else { deleted(Undo::Blocks(gone), "Taken off that day") }
+        }
+        "routine.delete" => {
+            let gone = routine::delete(db, i(v, "id")?, v["all"].as_bool().unwrap_or(false))?;
+            if gone.is_empty() {
+                return read(Value::Null);
+            }
+            deleted(Undo::Blocks(gone), "Block deleted")
+        }
+        "routine.reset" => {
+            let old = routine::reset(db)?;
+            deleted(Undo::Routine(old), "Back to the base week")
+        }
+
         // --- habits & goals -----------------------------------------------------------
         "habit.toggle" => wrote(json!(habits::toggle(db, i(v, "id")?, opt_date(v, "day")?.unwrap_or(today))?)),
         "habit.add" => wrote(json!(habits::add(db, s(v, "name"), s(v, "cadence"), v["target"].as_i64().unwrap_or(1), s(v, "color"))?)),
@@ -522,6 +584,8 @@ pub fn op(db: &mut Db, v: &Value) -> Result<Outcome> {
                 Undo::Goal(g, c) => goals::restore(db, &g, &c)?,
                 Undo::Project(d) => projects::restore(db, &d)?,
                 Undo::Note(n) => notes::restore(db, &n)?,
+                Undo::Blocks(b) => routine::restore(db, &b)?,
+                Undo::Routine(b) => routine::replace_all(db, &b)?,
             }
             wrote(Value::Null)
         }

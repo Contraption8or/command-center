@@ -45,6 +45,7 @@ const ICONS = {
   chev: 'M9 6l6 6-6 6',
   send: 'M5 12h14M13 6l6 6-6 6',
   stop: 'M7 7h10v10H7z',
+  routine: 'M4.5 11a7.5 7.5 0 0 1 13-4l2 2M19.5 4.5V9H15M19.5 13a7.5 7.5 0 0 1-13 4l-2-2M4.5 19.5V15H9',
 };
 const APK_URL = 'https://github.com/Contraption8or/command-center/releases/latest/download/command-center.apk';
 const icon = (n, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24"><path d="${ICONS[n]}"/></svg>`;
@@ -218,6 +219,8 @@ const UI = {
   notesQuery: '',
   projFilter: 'all',
   showArchived: false,
+  routineDay: null,     // 0 = Monday; null = today
+  routineAll: true,     // edits to a repeating block change every day it's on
 };
 
 function applyTheme() {
@@ -269,7 +272,7 @@ function render() {
 }
 
 const TABS = [['home', 'Today', 'home'], ['tasks', 'Tasks', 'tasks'], ['calendar', 'Calendar', 'calendar'], ['notes', 'Notes', 'notes'], ['more', 'More', 'more']];
-const MORE_VIEWS = ['habits', 'projects', 'assistant', 'zones', 'settings'];
+const MORE_VIEWS = ['routine', 'habits', 'projects', 'assistant', 'zones', 'settings'];
 function renderTabs() {
   const cur = MORE_VIEWS.includes(VIEW) ? 'more' : VIEW;
   $('#tabs').innerHTML = TABS.map(([v, label, ic]) => `<button class="${cur === v ? 'on' : ''}" data-a="go" data-v="${v}">${icon(ic)}<span>${label}</span></button>`).join('');
@@ -337,6 +340,7 @@ const findTask = (id) => allTasks().find((t) => t.id === id);
 const findEvent = (id) => S.events.find((e) => e.id === id);
 const findNote = (id) => S.notes.find((n) => n.id === id);
 const findHabit = (id) => S.habits.find((h) => h.id === id);
+const findBlock = (id) => S.routine.find((b) => b.id === id);
 const findGoal = (id) => S.goals.find((g) => g.id === id);
 const findProject = (id) => S.projects.find((p) => p.id === id);
 let PROJECT_TASKS = null;
@@ -533,6 +537,61 @@ function newEventSheet(day) {
 }
 
 // ---------------------------------------------------------------------------------------
+// Weekly routine (days count from Monday = 0)
+
+const RDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const weekdayOf = (d) => (parseDay(d).getDay() + 6) % 7;
+const blocksOn = (wd) => S.routine.filter((b) => b.weekday === wd);
+const blockDays = (b) => [...new Set(S.routine.filter((x) => x.group === b.group).map((x) => x.weekday))];
+
+function blockRow(b, live) {
+  const n = new Date(), m = n.getHours() * 60 + n.getMinutes();
+  const cls = !live ? '' : b.end_min <= m ? 'past' : b.start_min <= m ? 'now' : '';
+  return `<button class="ev ${cls}" ${b.color ? `style="--ec:${esc(b.color)}"` : ''} data-a="block-open" data-id="${b.id}"><i class="stripe"></i><span class="ev-body"><span class="ev-title">${esc(b.title)}${cls === 'now' ? '<span class="chip good">Now</span>' : ''}</span>${b.detail ? `<span class="b-detail">${esc(b.detail)}</span>` : ''}<span class="ev-time">${esc(b.label)}</span></span></button>`;
+}
+
+function blockSheet(id) {
+  let last = findBlock(id);
+  openSheet({
+    title: '',
+    body: () => {
+      const b = findBlock(id) || last;
+      if (!b) return null;
+      last = b;
+      const days = blockDays(b), day = RDAYS[b.weekday], repeats = days.length > 1, all = repeats && UI.routineAll;
+      const allLabel = days.length === 7 ? 'Every day' : days.join() === '0,1,2,3,4' ? 'Every weekday' : `All ${days.length} days`;
+      const f = (k) => `data-id="${b.id}" data-f="${k}"`;
+      return `
+        <input class="title-input" data-k="b-title" data-in="block-set" ${f('title')} value="${esc(b.title)}">
+        ${repeats ? `<div class="field"><span>Change it on</span><div><div class="seg"><button class="${all ? 'on' : ''}" data-a="block-scope" data-v="1">${allLabel}</button><button class="${all ? '' : 'on'}" data-a="block-scope" data-v="0">Just ${day}</button></div></div></div>` : ''}
+        <div class="field-row"><label class="field"><span>Start</span><input type="time" data-k="b-start" data-ch="block-set" ${f('start')} value="${b.start}"></label><label class="field"><span>End</span><input type="time" data-k="b-end" data-ch="block-set" ${f('end')} value="${b.end}"></label></div>
+        <label class="field"><span>What for on ${day}</span><textarea rows="2" data-k="b-detail" data-in="block-set" ${f('detail')}>${esc(b.detail)}</textarea></label>
+        <div class="field"><span>Repeats on</span><div class="day-pick">${RDAYS.map((n, i) => `<button class="${days.includes(i) ? 'on' : ''} ${i === b.weekday ? 'own' : ''}" ${i === b.weekday ? 'disabled' : ''} data-a="block-day" data-id="${b.id}" data-day="${i}" data-on="${days.includes(i) ? 0 : 1}" aria-label="${n}">${n.slice(0, 2)}</button>`).join('')}</div></div>
+        <div class="field"><span>Color</span><div class="swatches"><button class="swatch default ${!b.color ? 'on' : ''}" data-a="block-color" data-id="${b.id}" data-c="" aria-label="Default"></button>${S.colors.map((c) => `<button class="swatch ${b.color === c ? 'on' : ''}" style="--c:${c}" data-a="block-color" data-id="${b.id}" data-c="${c}"></button>`).join('')}</div></div>
+        <div class="sheet-actions"><div class="grow"></div><button class="btn danger" data-a="block-delete" data-id="${b.id}">${icon('trash')} Delete ${all ? allLabel.toLowerCase() : repeats ? day : ''}</button></div>`;
+    },
+  });
+}
+
+function newBlockSheet(weekday) {
+  const draft = { title: '', weekday, start: '09:00', end: '10:00', detail: '' };
+  openSheet({
+    title: `New block on ${RDAYS[weekday]}`,
+    draft,
+    body: () => `
+      <input class="title-input" data-k="nb-title" data-in="draft" data-f="title" value="${esc(draft.title)}" placeholder="Name">
+      <div class="field-row"><label class="field"><span>Start</span><input type="time" data-k="nb-start" data-in="draft" data-f="start" value="${draft.start}"></label><label class="field"><span>End</span><input type="time" data-k="nb-end" data-in="draft" data-f="end" value="${draft.end}"></label></div>
+      <label class="field"><span>What for</span><textarea rows="2" data-k="nb-detail" data-in="draft" data-f="detail">${esc(draft.detail)}</textarea></label>
+      <div class="sheet-actions"><div class="grow"></div><button class="btn primary" data-a="block-create">Add block</button></div>`,
+  });
+  setTimeout(() => $('[data-k="nb-title"]')?.focus(), 250);
+}
+const setBlock = (id, field, value) => {
+  const b = findBlock(id);
+  return op('routine.set', { id, field, value, all: UI.routineAll && !!b && blockDays(b).length > 1 });
+};
+
+// ---------------------------------------------------------------------------------------
 // Habits & goals
 
 function weekDots(h) {
@@ -724,6 +783,7 @@ const SCREENS = {
     return `
       <div class="screen-head"><div><h1>${longDate(S.today)}</h1><div class="sub">${open.length ? `${open.length} open · ${done.length} done` : done.length ? 'All done for today' : 'Nothing planned yet'}</div></div></div>
       ${card('tasks', 'Today', 'tasks', `${addTaskField('home-add')}<div class="list">${open.map((x) => taskRow(x)).join('')}${done.map((x) => taskRow(x)).join('')}</div>`)}
+      ${S.routine.length ? card('routine', 'Routine', 'routine', `<div class="list">${blocksOn(weekdayOf(S.today)).map((b) => blockRow(b, true)).join('') || `<div class="empty">Nothing on ${RDAYS[weekdayOf(S.today)]}</div>`}</div>`) : ''}
       ${card('calendar', 'Upcoming', 'calendar', agenda || '<div class="empty">Nothing in the next 7 days</div>')}
       ${habits.length ? card('habits', 'Habits', 'habits', `<div class="list">${habits.map(habitRow).join('')}</div>`) : ''}
       ${goals.length ? card('flag', 'Goals', 'habits', `<div class="list">${goals.map((g) => goalRow(g, { input: false })).join('')}</div>`) : ''}
@@ -790,7 +850,17 @@ const SCREENS = {
 
   more() {
     const item = (v, ic, label) => `<button data-a="go" data-v="${v}">${icon(ic)}<span>${label}</span>${icon('chev', 'chev')}</button>`;
-    return `<div class="screen-head"><h1>More</h1></div><div class="card menu">${item('habits', 'habits', 'Habits & goals')}${item('projects', 'projects', 'Projects')}${item('assistant', 'sparkle', 'Assistant')}${item('zones', 'globe', 'Timezones')}${item('settings', 'settings', 'Settings')}</div>`;
+    return `<div class="screen-head"><h1>More</h1></div><div class="card menu">${item('routine', 'routine', 'Routine')}${item('habits', 'habits', 'Habits & goals')}${item('projects', 'projects', 'Projects')}${item('assistant', 'sparkle', 'Assistant')}${item('zones', 'globe', 'Timezones')}${item('settings', 'settings', 'Settings')}</div>`;
+  },
+
+  routine() {
+    const today = weekdayOf(S.today), day = UI.routineDay ?? today;
+    const blocks = blocksOn(day);
+    return `
+      <div class="screen-head"><button class="icon-btn" data-a="go" data-v="more">${icon('left')}</button><h1>Routine</h1><div class="grow"></div><button class="btn small" data-a="routine-reset">Reset</button></div>
+      <div class="day-pick tabs">${RDAYS.map((n, i) => `<button class="${i === day ? 'on' : ''} ${i === today ? 'own' : ''}" data-a="routine-day" data-v="${i}" aria-label="${n}">${n.slice(0, 3)}</button>`).join('')}</div>
+      <div class="card"><div class="list">${blocks.map((b) => blockRow(b, day === today)).join('') || `<div class="empty">Nothing on ${RDAYS[day]}</div>`}</div></div>
+      <button class="fab" data-a="block-new" data-day="${day}" aria-label="New block">${icon('plus')}</button>`;
   },
 
   habits() {
@@ -924,6 +994,20 @@ const ACTIONS = {
     if (r) { closeSheet(); toast('Event added'); }
   },
 
+  'routine-day': (el) => { UI.routineDay = +el.dataset.v; render(); },
+  'routine-reset': () => op('routine.reset'),
+  'block-open': (el) => blockSheet(+el.dataset.id),
+  'block-new': (el) => newBlockSheet(+el.dataset.day),
+  'block-create': async () => {
+    const d = SHEET.draft;
+    if (!d.title.trim()) { toast('Give it a name', true); return; }
+    if (await op('routine.add', d)) closeSheet();
+  },
+  'block-scope': (el) => { flushPending(); UI.routineAll = el.dataset.v === '1'; renderSheet(); },
+  'block-day': (el) => op('routine.day', { id: +el.dataset.id, weekday: +el.dataset.day, on: el.dataset.on === '1' }),
+  'block-color': (el) => setBlock(+el.dataset.id, 'color', el.dataset.c || null),
+  'block-delete': (el) => { const b = findBlock(+el.dataset.id); closeSheet(); op('routine.delete', { id: +el.dataset.id, all: UI.routineAll && !!b && blockDays(b).length > 1 }); },
+
   'habit-toggle': (el) => op('habit.toggle', { id: +el.dataset.id, day: el.dataset.day }),
   'habit-open': (el) => habitSheet(+el.dataset.id),
   'habit-new': () => newHabitSheet(),
@@ -1020,6 +1104,7 @@ const INPUTS = {
     if (f === 'title' && !value.trim()) return;
     debounce(`event-${id}-${f}`, () => { const e = findEvent(id); if (e) { e.input = eventInputWith(e, f, value); op('event.update', { id, ...e.input }); } });
   },
+  'block-set': (el) => { const id = +el.dataset.id, f = el.dataset.f, value = el.value; if (f === 'title' && !value.trim()) return; debounce(`block-${id}-${f}`, () => setBlock(id, f, value)); },
   draft: (el) => { SHEET.draft[el.dataset.f] = el.value; },
   'habit-field': (el) => habitField(el, el.value),
   'goal-draft': (el) => { GOAL_DRAFT[el.dataset.f] = el.value; },
@@ -1045,6 +1130,7 @@ const CHANGES = {
     if (el.checked) { i.start = null; i.end = null; } else { i.start = '09:00'; i.end = '10:00'; i.end_date = null; }
     op('event.update', { id: e.id, ...i });
   },
+  'block-set': async (el) => { if (!el.value) return; const r = await setBlock(+el.dataset.id, el.dataset.f, el.value); if (!r && SHEET) { el.blur(); renderSheet(); } },
   'draft-allday': (el) => { SHEET.draft.all_day = el.checked; renderSheet(); },
   'habit-field': (el) => habitField(el, el.value),
   'goal-draft-project': (el) => { GOAL_DRAFT.project_id = el.value ? +el.value : null; },
