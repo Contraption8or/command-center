@@ -5,6 +5,7 @@ pub mod events;
 pub mod goals;
 pub mod habits;
 pub mod notes;
+pub mod progress;
 pub mod projects;
 pub mod routine;
 pub mod tasks;

@@ -15,9 +15,6 @@ pub static DEF: WidgetDef = WidgetDef {
     id: "assistant",
     title: "Claude",
     icon: icons::SPARKLE,
-    cols: 4,
-    rows: 2,
-    card,
     full,
     commands,
     search: None,
@@ -42,38 +39,6 @@ fn ask(_: &Store, ui: Ui) {
 fn new_chat(_: &Store, ui: Ui) {
     chat::new_chat();
     ui.open(View::Widget("assistant"));
-}
-
-fn card() -> Element {
-    let store = use_store();
-    let ui = use_ui();
-    let last = TRANSCRIPT.read().iter().rev().find_map(|i| match i {
-        Item::Assistant { text, .. } => Some(text.clone()),
-        _ => None,
-    });
-    let mut text = use_signal(String::new);
-    rsx! {
-        div { class: "ai-card",
-            div { class: "ai-card-input",
-                Icon { d: icons::SPARKLE }
-                input {
-                    placeholder: "Ask Claude",
-                    value: "{text}",
-                    oninput: move |e| text.set(e.value()),
-                    onkeydown: move |e| if e.key() == Key::Enter {
-                        let t = text.peek().clone();
-                        text.set(String::new());
-                        ui.open(View::Widget("assistant"));
-                        chat::send(&store, ui, &t);
-                    },
-                }
-            }
-            match last {
-                Some(t) => rsx! { div { class: "ai-card-last md", dangerous_inner_html: "{cc_core::markdown::to_html(&t)}" } },
-                None => rsx! { div { class: "muted small", "No conversation yet" } },
-            }
-        }
-    }
 }
 
 fn full() -> Element {
@@ -266,7 +231,7 @@ fn fmt_k(n: u64) -> String {
 
 fn commands() -> Vec<Command> {
     vec![
-        Command::new("Go to", icons::SPARKLE, "Ask Claude", Action::Run(ask)).keywords("assistant ai plan chat").shortcut("Ctrl+7"),
+        Command::new("Go to", icons::SPARKLE, "Ask Claude", Action::Run(ask)).keywords("assistant ai plan chat"),
         Command::new("Create", icons::SPARKLE, "New chat with Claude", Action::Run(new_chat)).keywords("assistant ai"),
     ]
 }

@@ -26,6 +26,8 @@ document.addEventListener('keydown', (e) => {
   }
   if (mod && !e.altKey && e.key === ',') { e.preventDefault(); send('settings'); return; }
   if (mod && e.shiftKey && k === 'l') { e.preventDefault(); send('theme'); return; }
+  if (e.altKey && !mod && !e.shiftKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); send('ws:' + e.key); return; }
+  if (mod && !e.altKey && !e.shiftKey && k === 'm') { e.preventDefault(); send('mini'); return; }
   if (mod && !e.altKey && !e.shiftKey && /^[0-9]$/.test(e.key)) { e.preventDefault(); send('go:' + e.key); return; }
   if (e.key === 'F5' || (mod && k === 'r') || (mod && k === 'p')) { e.preventDefault(); return; }
   const a = document.activeElement;
@@ -34,7 +36,9 @@ document.addEventListener('keydown', (e) => {
   // Arrow keys walk between rows of the same list (rows carry data-row).
   if (!mod && !e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && a && a.dataset.row !== undefined) {
     e.preventDefault();
-    const rows = [...a.closest('[data-list]').querySelectorAll('[data-row]')];
+    const list = a.closest('[data-list]');
+    if (!list) return;
+    const rows = [...list.querySelectorAll('[data-row]')];
     const i = rows.indexOf(a) + (e.key === 'ArrowDown' ? 1 : -1);
     if (rows[i]) rows[i].focus();
     return;
@@ -134,10 +138,9 @@ pub fn use_key_bridge() {
                             }
                         } else if *ui.palette.peek() {
                             ui.palette.set(false);
-                        } else if *crate::shell::dashboard::EDITING.peek() {
-                            crate::shell::dashboard::stop();
-                        } else if *ui.view.peek() != View::Overview {
-                            ui.view.set(View::Overview);
+                        } else if super::dock::close_menu() {
+                        } else if *ui.view.peek() != View::Workspace {
+                            ui.view.set(View::Workspace);
                         }
                     }
                     "tick" => {
@@ -153,13 +156,18 @@ pub fn use_key_bridge() {
                             ui.today.set(now);
                         }
                     }
+                    "mini" => crate::mini::open(&store, ui),
+                    m if m.starts_with("ws:") => {
+                        let n: usize = m[3..].parse().unwrap_or(1);
+                        super::dock::switch_nth(&store, ui, n.saturating_sub(1));
+                    }
                     m if m.starts_with("go:") => {
                         let n: usize = m[3..].parse().unwrap_or(0);
-                        let target = if n == 0 { Some(View::Overview) } else { REGISTRY.get(n - 1).map(|w| View::Widget(w.id)) };
+                        let target = if n == 0 { Some(View::Workspace) } else { REGISTRY.get(n - 1).map(|w| View::Widget(w.id)) };
                         if let Some(v) = target {
                             ui.palette.set(false);
                             ui.quick_add.set(None);
-                            ui.view.set(v);
+                            ui.open(v);
                         }
                     }
                     // "<widget id>:<payload>" → that widget's on_message handler.

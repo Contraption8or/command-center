@@ -14,9 +14,6 @@ pub static DEF: WidgetDef = WidgetDef {
     id: "notes",
     title: "Notes",
     icon: icons::NOTES,
-    cols: 12,
-    rows: 2,
-    card,
     full,
     commands,
     search: Some(search),
@@ -79,28 +76,6 @@ fn current(list: &[notes::Note]) -> Option<notes::Note> {
     sel.and_then(|id| list.iter().find(|n| n.id == id)).or_else(|| list.first()).cloned()
 }
 
-fn card() -> Element {
-    let store = use_store();
-    let list = store.read(|db| notes::list(db, ""));
-    let cur = current(&list);
-    let sel = cur.as_ref().map(|n| n.id);
-    let s_new = store.clone();
-    rsx! {
-        div { class: "notes-card",
-            div { class: "notes-card-list",
-                button { class: "new-note", onclick: move |_| {
-                    if let Ok(id) = s_new.write(|db| notes::add(db, "", None)) { select(&s_new, Some(id)); }
-                }, Icon { d: icons::PLUS } "New note" }
-                NoteList { notes: list.clone(), selected: sel, compact: true }
-            }
-            match cur {
-                Some(n) => rsx! { NoteEditor { key: "{n.id}", note: n, compact: true } },
-                None => rsx! { div { class: "muted empty-line", "No notes" } },
-            }
-        }
-    }
-}
-
 fn full() -> Element {
     let store = use_store();
     let ui = use_ui();
@@ -144,7 +119,7 @@ fn full() -> Element {
 
 fn commands() -> Vec<Command> {
     vec![
-        Command::new("Go to", icons::NOTES, "Notes", Action::Open(View::Widget("notes"))).keywords("scratchpad markdown").shortcut("Ctrl+6"),
+        Command::new("Go to", icons::NOTES, "Notes", Action::Open(View::Widget("notes"))).keywords("scratchpad markdown"),
         Command::new("Create", icons::PLUS, "New note", Action::Run(new_note)).keywords("scratchpad").shortcut("Ctrl+N"),
     ]
 }

@@ -47,27 +47,49 @@ fn TodayCheck(habit: Habit) -> Element {
     }
 }
 
-/// Compact card row: check, name, last 7 days, streak.
+/// Habits against the days of this week, with the count so far and the streak.
 #[component]
-pub fn HabitMini(habit: Habit) -> Element {
+pub fn WeekGrid(habits: Vec<Habit>) -> Element {
+    let store = use_store();
     let today = *use_ui().today.read();
-    let s = habit.stats(today);
-    let days: Vec<(NaiveDate, bool)> = (0..7).rev().map(|i| today - Duration::days(i)).map(|d| (d, habit.done_on(d))).collect();
-    let unit = if habit.is_weekly() { "w" } else { "d" };
+    let mon = week_start(today);
+    let days: Vec<NaiveDate> = (0..7).map(|i| mon + Duration::days(i)).collect();
     rsx! {
-        div { class: "hmini",
-            TodayCheck { habit: habit.clone() }
-            span { class: "hmini-name", "{habit.name}" }
-            div { class: "week-dots",
-                for (d, on) in days {
-                    span {
-                        class: if on { "wd on" } else { "wd" },
-                        style: "--hc: {habit.color}",
-                        title: "{d.format(\"%a %b %-d\")}",
+        div { class: "wgrid",
+            div { class: "wg-row wg-head",
+                span { "Habit" }
+                for d in days.clone() { span { key: "{d}", class: if d == today { "wg-d today" } else { "wg-d" }, "{&d.format(\"%a\").to_string()[..1]}" } }
+                span { class: "wg-n", "Week" }
+                span { class: "wg-s", "Streak" }
+            }
+            for h in habits {
+                {
+                    let s = h.stats(today);
+                    let n = h.checks.range(mon..=today).count() as i64;
+                    let goal = if h.is_weekly() { h.target } else { 7 };
+                    let id = h.id;
+                    let per = if h.is_weekly() { "w" } else { "d" };
+                    rsx! {
+                        div { key: "{h.id}", class: "wg-row", style: "--hc: {h.color}",
+                            span { class: "wg-name", title: "{h.name}", "{h.name}" }
+                            for d in days.clone() {
+                                {
+                                    let (on, st) = (h.done_on(d), store.clone());
+                                    rsx! {
+                                        button { key: "{d}", class: if on { "wg-box on" } else if d == today { "wg-box today" } else { "wg-box" },
+                                            disabled: d > today, title: "{d.format(\"%A, %b %-d\")}", "aria-pressed": "{on}",
+                                            onclick: move |_| { let _ = st.write(|db| habits::toggle(db, id, d).map(|_| ())); },
+                                            Icon { d: icons::CHECK }
+                                        }
+                                    }
+                                }
+                            }
+                            span { class: if n >= goal { "wg-n met" } else { "wg-n" }, b { "{n}" } "/{goal}" }
+                            span { class: "wg-s", "{s.current}{per}" }
+                        }
                     }
                 }
             }
-            span { class: if s.current > 0 { "streak" } else { "streak zero" }, "{s.current}{unit}" }
         }
     }
 }

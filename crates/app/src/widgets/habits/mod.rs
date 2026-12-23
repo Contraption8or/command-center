@@ -1,10 +1,12 @@
 //! Habits & goals: check-ins with streaks and heatmaps; goals with pace tracking.
 
-mod goals;
+pub(crate) mod goals;
 mod habit;
 
-use super::{Hit, ProgressBar, WidgetDef};
-use crate::icons::{self, Icon};
+pub use habit::streak_text;
+
+use super::{Hit, WidgetDef};
+use crate::icons;
 use crate::state::{use_ui, Action, Command, Ui, View};
 use crate::store::{use_store, Store};
 use cc_core::model::goals as goal_model;
@@ -17,9 +19,6 @@ pub static DEF: WidgetDef = WidgetDef {
     id: "habits",
     title: "Habits & goals",
     icon: icons::HABITS,
-    cols: 4,
-    rows: 2,
-    card,
     full,
     commands,
     search: Some(search),
@@ -59,46 +58,106 @@ pub fn new_goal(store: &Store, ui: Ui) {
     }
 }
 
-fn card() -> Element {
+/// This week, Monday to Sunday, one row per habit: click a day to check it.
+pub fn tracker() -> Element {
+    let store = use_store();
+    let hs = store.read(|db| habits::list(db, false));
+    rsx! {
+        div { class: "pane",
+            NewHabit {}
+            if hs.is_empty() { div { class: "empty-line", "No habits" } }
+            if !hs.is_empty() { habit::WeekGrid { habits: hs } }
+        }
+    }
+}
+
+/// The habit form: what, and how often.
+#[component]
+fn NewHabit() -> Element {
+    let store = use_store();
+    let mut name = use_signal(String::new);
+    // Times a week; 7 = every day.
+    let mut times = use_signal(|| 7i64);
+    let mut add = move || {
+        let n = name.peek().trim().to_string();
+        if n.is_empty() {
+            return;
+        }
+        let t = *times.peek();
+        let color = COLORS[store.peek(|db| habits::list(db, true).len()) % COLORS.len()];
+        if store.write(|db| habits::add(db, &n, if t == 7 { "daily" } else { "weekly" }, if t == 7 { 1 } else { t }, color)).is_ok() {
+            name.set(String::new());
+        }
+    };
+    let mut add2 = add.clone();
+    rsx! {
+        div { class: "form",
+            div { class: "form-main",
+                input { class: "input", placeholder: "Add a habit", spellcheck: "false", value: "{name}",
+                    oninput: move |e| name.set(e.value()),
+                    onkeydown: move |e| if e.key() == Key::Enter { add(); } }
+            }
+            select { class: "input", title: "How often",
+                onchange: move |e| if let Ok(n) = e.value().parse() { times.set(n); },
+                option { value: "7", selected: times() == 7, "Every day" }
+                for n in 1..7i64 { option { value: "{n}", selected: times() == n, "{n}× a week" } }
+            }
+            button { class: "btn primary", disabled: name.read().trim().is_empty(), onclick: move |_| add2(), "Add" }
+        }
+    }
+}
+
+/// The goal form: a number to reach, where it is now, and by when.
+#[component]
+fn NewGoal() -> Element {
     let store = use_store();
     let ui = use_ui();
-    let today = *ui.today.read();
-    let (hs, gs) = store.read(|db| (habits::list(db, false), goal_model::list(db)));
-    let open_goals: Vec<_> = gs.into_iter().filter(|g| !g.is_done()).take(3).collect();
-    rsx! {
-        div { class: "hg-card",
-            div { class: "hg-habits",
-                if hs.is_empty() { div { class: "muted empty-line", "No habits yet" } }
-                for h in hs { habit::HabitMini { key: "{h.id}", habit: h } }
-            }
-            if !open_goals.is_empty() {
-                div { class: "hg-goals",
-                    for g in open_goals {
-                        button {
-                            key: "{g.id}",
-                            class: "hg-goal",
-                            onclick: move |_| { *EDITING.write() = None; ui.open(View::Widget("habits")); },
-                            div { class: "hg-goal-top",
-                                span { class: "hg-goal-title", "{g.title}" }
-                                span { class: "pct", "{g.percent()}%" }
-                            }
-                            ProgressBar { pct: g.percent(), color: goals::pace_color(g.pace(today)) }
-                        }
-                    }
+    let mut title = use_signal(String::new);
+    let mut now = use_signal(String::new);
+    let mut target = use_signal(String::new);
+    let mut unit = use_signal(String::new);
+    let mut deadline = use_signal(|| None::<chrono::NaiveDate>);
+    let num = |s: &str| s.trim().replace(',', "").parse::<f64>().ok();
+    let ready = !title.read().trim().is_empty() && num(&target.read()).is_some();
+    let add = move |_| {
+        let (Some(to), at) = (num(&target.peek()), num(&now.peek()).unwrap_or(0.0)) else { return };
+        let input = goal_model::GoalInput {
+            title: title.peek().clone(),
+            unit: unit.peek().clone(),
+            start: 0.0,
+            current: at,
+            target: to,
+            deadline: *deadline.peek(),
+            project_id: None,
+        };
+        match store.write(|db| goal_model::add(db, &input)) {
+            Ok(_) => {
+                for mut s in [title, now, target, unit] {
+                    s.set(String::new());
                 }
+                deadline.set(None);
             }
+            Err(e) => ui.error(format!("Couldn't add the goal: {e}")),
+        }
+    };
+    rsx! {
+        div { class: "form goal",
+            div { class: "form-main", input { class: "input", placeholder: "Add a goal", spellcheck: "false", value: "{title}", oninput: move |e| title.set(e.value()) } }
+            input { class: "input short", inputmode: "decimal", placeholder: "Now", value: "{now}", oninput: move |e| now.set(e.value()) }
+            input { class: "input short", inputmode: "decimal", placeholder: "Target", value: "{target}", oninput: move |e| target.set(e.value()) }
+            input { class: "input short", placeholder: "Unit", spellcheck: "false", value: "{unit}", oninput: move |e| unit.set(e.value()) }
+            crate::date_picker::DatePicker { value: deadline(), clearable: true, placeholder: "Deadline", onchange: move |d| deadline.set(d) }
+            button { class: "btn primary", disabled: !ready, onclick: add, "Add" }
         }
     }
 }
 
 fn full() -> Element {
     let store = use_store();
-    let ui = use_ui();
     let (all, gs) = store.read(|db| (habits::list(db, true), goal_model::list(db)));
     let (active, archived): (Vec<_>, Vec<_>) = all.into_iter().partition(|h| !h.archived);
     let n_archived = archived.len();
     let mut show_archived = use_signal(|| false);
-    let (s_h, s_g) = (store.clone(), store.clone());
 
     rsx! {
         div { class: "hg-full",
@@ -107,8 +166,9 @@ fn full() -> Element {
                     h3 { "Habits" }
                     span { class: "muted", "{active.len()}" }
                     div { class: "grow" }
-                    button { class: "btn", onclick: move |_| new_habit(&s_h, ui), Icon { d: icons::PLUS } " New habit" }
                 }
+                NewHabit {}
+                if !active.is_empty() { habit::WeekGrid { habits: active.clone() } }
                 if active.is_empty() { div { class: "muted empty-line", "No habits yet" } }
                 for h in active { habit::HabitBlock { key: "{h.id}", habit: h } }
                 if n_archived > 0 {
@@ -125,8 +185,8 @@ fn full() -> Element {
                     h3 { "Goals" }
                     span { class: "muted", "{gs.len()}" }
                     div { class: "grow" }
-                    button { class: "btn", onclick: move |_| new_goal(&s_g, ui), Icon { d: icons::PLUS } " New goal" }
                 }
+                NewGoal {}
                 if gs.is_empty() { div { class: "muted empty-line", "No goals yet" } }
                 div { class: "goal-list",
                     for g in gs { goals::GoalCard { key: "{g.id}", goal: g } }
@@ -138,7 +198,7 @@ fn full() -> Element {
 
 fn commands() -> Vec<Command> {
     vec![
-        Command::new("Go to", icons::HABITS, "Habits & goals", Action::Open(View::Widget("habits"))).keywords("streak goal").shortcut("Ctrl+3"),
+        Command::new("Go to", icons::HABITS, "Habits & goals", Action::Open(View::Widget("habits"))).keywords("streak goal"),
         Command::new("Create", icons::PLUS, "New habit", Action::Run(new_habit)).keywords("routine streak"),
         Command::new("Create", icons::PLUS, "New goal", Action::Run(new_goal)).keywords("target"),
     ]

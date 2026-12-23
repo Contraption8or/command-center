@@ -19,7 +19,7 @@ pub fn pace_color(p: Pace) -> String {
     .into()
 }
 
-fn pace_label(p: Pace) -> (&'static str, &'static str) {
+pub fn pace_label(p: Pace) -> (&'static str, &'static str) {
     match p {
         Pace::Done => ("Done", "pill-active"),
         Pace::Ahead => ("Ahead", "pill-active"),

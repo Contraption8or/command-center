@@ -2,11 +2,26 @@
 
 use super::keys::{HotkeyState, DEFAULT_HOTKEY};
 use crate::icons::{self, Icon};
-use crate::state::{run_action, use_ui, Action, Theme, Ui};
+use crate::state::{use_ui, Ui};
 use crate::store::{use_store, Store};
 use cc_core::{backup, seed};
 use dioxus::prelude::*;
 use rfd::{FileDialog, MessageButtons, MessageDialog, MessageDialogResult, MessageLevel};
+
+const SECTIONS: [&str; 6] = ["Appearance", "Reminders", "Phone", "Claude", "Shortcuts", "Data"];
+static SECTION: GlobalSignal<&'static str> = Signal::global(|| SECTIONS[0]);
+
+const SHORTCUTS: [(&str, &str); 9] = [
+    ("Search or create", "Ctrl+K"),
+    ("Quick add", "Ctrl+J"),
+    ("New note", "Ctrl+N"),
+    ("Open a panel", "Ctrl+1 – 9"),
+    ("Switch workspace", "Alt+1 – 9"),
+    ("Back to workspace", "Esc or Ctrl+0"),
+    ("Pop-out window", "Ctrl+M"),
+    ("Light or dark", "Ctrl+Shift+L"),
+    ("Undo", "Ctrl+Z"),
+];
 
 #[component]
 pub fn Settings() -> Element {
@@ -14,16 +29,12 @@ pub fn Settings() -> Element {
     let ui = use_ui();
     let hk = use_context::<HotkeyState>();
     let mut hk_draft = use_signal(|| hk.accel.peek().clone());
-    let mut currency = use_signal(|| store.setting("currency.symbol").unwrap_or_else(|| "$".into()));
 
     let (path, schema, seed_rows, seed_state) =
         store.read(|db| (db.path().display().to_string(), db.schema_version().unwrap_or(0), seed::seed_row_count(db), seed::state(db)));
-    let theme = *ui.theme.read();
     let h12 = *ui.h12.read();
     let s_clock = store.clone();
 
-    let s1 = store.clone();
-    let s3 = store.clone();
     let s4 = store.clone();
     let s5 = store.clone();
     let s6 = store.clone();
@@ -37,24 +48,17 @@ pub fn Settings() -> Element {
     let last_auto = store.read(|db| db.setting("backup.last_auto")).unwrap_or_else(|| "none yet".into());
 
     rsx! {
-        div { class: "full",
-            div { class: "panel",
-                h3 { "Appearance" }
-                div { class: "row",
-                    span { class: "label", "Theme" }
-                    div { class: "value",
-                        div { class: "seg",
-                            for (t, label) in Theme::ALL {
-                                {
-                                    let s = s1.clone();
-                                    rsx! {
-                                        button { key: "{label}", class: if theme == t { "on" }, onclick: move |_| if theme != t { run_action(Action::SetTheme(t), &s, ui) }, "{label}" }
-                                    }
-                                }
-                            }
-                        }
-                    }
+        div { class: "settings",
+            nav { class: "settings-nav",
+                for s in SECTIONS {
+                    button { key: "{s}", class: if SECTION() == s { "on" }, onclick: move |_| *SECTION.write() = s, "{s}" }
                 }
+            }
+            div { class: "settings-body", key: "{SECTION()}",
+            if SECTION() == "Appearance" {
+            super::themes::ThemePicker {}
+            div { class: "panel",
+                h3 { "Display" }
                 div { class: "row",
                     span { class: "label", "Clock" }
                     div { class: "value",
@@ -90,18 +94,12 @@ pub fn Settings() -> Element {
                         }
                     }
                 }
-                div { class: "row",
-                    span { class: "label", "Currency symbol" }
-                    div { class: "value",
-                        input { class: "text-input", style: "min-width: 60px; width: 80px;", value: "{currency}",
-                            oninput: move |e| { currency.set(e.value()); s3.set_setting("currency.symbol", &e.value()); } }
-                    }
-                }
             }
-            super::layout_editor::LayoutEditor {}
-            crate::widgets::assistant::AssistantSettings {}
-            ReminderSettings {}
-            PhoneSettings {}
+            }
+            if SECTION() == "Claude" { crate::widgets::assistant::AssistantSettings {} }
+            if SECTION() == "Reminders" { ReminderSettings {} }
+            if SECTION() == "Phone" { PhoneSettings {} }
+            if SECTION() == "Shortcuts" {
             div { class: "panel",
                 h3 { "Shortcuts" }
                 div { class: "row",
@@ -121,7 +119,12 @@ pub fn Settings() -> Element {
                         if let Some(err) = hk.error.read().clone() { span { class: "chip warn", "{err}" } }
                     }
                 }
+                for (what, keys) in SHORTCUTS {
+                    div { key: "{what}", class: "row", span { class: "label", "{what}" } div { class: "value", kbd { "{keys}" } } }
+                }
             }
+            }
+            if SECTION() == "Data" {
             div { class: "panel",
                 h3 { "Data" }
                 div { class: "row",
@@ -166,6 +169,8 @@ pub fn Settings() -> Element {
                     span { class: "label", "Schema" }
                     div { class: "value muted", "v{schema}" }
                 }
+            }
+            }
             }
         }
     }
@@ -233,7 +238,8 @@ pub fn restore_backup(store: &Store, mut ui: Ui) {
     }
     match store.write(|db| db.restore_from(&src)) {
         Ok(()) => {
-            ui.theme.set(Theme::parse(store.setting("theme").as_deref()));
+            ui.theme.set(store.peek(crate::theme::current));
+            super::dock::load(store);
             ui.notify("Backup restored");
         }
         Err(e) => ui.error(format!("Restore failed: {e:#}")),

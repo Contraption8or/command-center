@@ -1,62 +1,18 @@
 //! App-wide UI state and the actions the command palette / shortcuts can trigger.
 
 use crate::store::Store;
+use crate::theme::{self, Theme};
 use chrono::NaiveDate;
 use dioxus::prelude::*;
 use std::rc::Rc;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum View {
-    Overview,
+    /// The current workspace's docked panels.
+    Workspace,
+    /// One panel filling the window.
     Widget(&'static str),
-    /// Two modules side by side (left, right).
-    Split(&'static str, &'static str),
     Settings,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Theme {
-    Dark,
-    Light,
-    /// Warm dark plum, matching Plum Pomodoro.
-    Plum,
-}
-
-impl Theme {
-    pub const ALL: [(Theme, &'static str); 3] = [(Theme::Dark, "Dark"), (Theme::Light, "Light"), (Theme::Plum, "Plum")];
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Theme::Dark => "dark",
-            Theme::Light => "light",
-            Theme::Plum => "plum",
-        }
-    }
-    pub fn parse(s: Option<&str>) -> Self {
-        match s {
-            Some("light") => Theme::Light,
-            Some("plum") => Theme::Plum,
-            _ => Theme::Dark,
-        }
-    }
-    pub fn is_dark(self) -> bool {
-        self != Theme::Light
-    }
-    /// Window background (`--bg`), painted before the page loads so there is no flash.
-    pub fn bg_rgb(self) -> (u8, u8, u8) {
-        match self {
-            Theme::Dark => (0x0e, 0x10, 0x14),
-            Theme::Light => (0xf4, 0xf5, 0xf8),
-            Theme::Plum => (0x21, 0x13, 0x18),
-        }
-    }
-    /// Text colour (`--text`).
-    pub fn text_rgb(self) -> (u8, u8, u8) {
-        match self {
-            Theme::Dark => (0xe6, 0xe8, 0xee),
-            Theme::Light => (0x17, 0x1a, 0x21),
-            Theme::Plum => (0xf3, 0xe8, 0xec),
-        }
-    }
 }
 
 #[derive(Clone)]
@@ -116,7 +72,13 @@ impl Ui {
             f(store);
         }
     }
+    /// Show a view. A panel that's docked in the workspace on screen just comes forward there.
     pub fn open(mut self, view: View) {
+        if let (View::Widget(id), View::Workspace) = (view, *self.view.peek()) {
+            if crate::shell::focus_panel(id) {
+                return;
+            }
+        }
         self.view.set(view);
     }
     pub fn open_quick_add(mut self, prefill: &str) {
@@ -135,7 +97,8 @@ pub enum Action {
     Open(View),
     QuickAdd(&'static str),
     ToggleTheme,
-    SetTheme(Theme),
+    /// Switch to the theme with this id.
+    SetTheme(&'static str),
     Run(fn(&Store, Ui)),
     /// Open a widget's full view focused on one of its items (from palette search).
     OpenItem(&'static str, i64),
@@ -166,6 +129,11 @@ impl Command {
     }
 }
 
+pub fn set_theme(store: &Store, mut ui: Ui, id: &str) {
+    let _ = store.write(|db| theme::select(db, id));
+    ui.theme.set(store.peek(theme::current));
+}
+
 pub fn run_action(action: Action, store: &Store, mut ui: Ui) {
     match action {
         Action::Open(v) => {
@@ -175,14 +143,12 @@ pub fn run_action(action: Action, store: &Store, mut ui: Ui) {
         Action::QuickAdd(prefill) => ui.open_quick_add(prefill),
         Action::ToggleTheme => {
             ui.palette.set(false);
-            let next = if *ui.theme.peek() == Theme::Light { Theme::Dark } else { Theme::Light };
-            ui.theme.set(next);
-            store.set_setting("theme", next.as_str());
+            let next = if ui.theme.peek().is_dark() { "light" } else { "dark" };
+            set_theme(store, ui, next);
         }
         Action::SetTheme(t) => {
             ui.palette.set(false);
-            ui.theme.set(t);
-            store.set_setting("theme", t.as_str());
+            set_theme(store, ui, t);
         }
         Action::Run(f) => {
             ui.palette.set(false);

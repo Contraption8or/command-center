@@ -158,7 +158,10 @@ pub fn use_window_persistence() {
     });
 
     use_wry_event_handler(move |event, _| {
-        let Event::WindowEvent { event, .. } = event else { return };
+        let Event::WindowEvent { window_id, event, .. } = event else { return };
+        if *window_id != win.id() {
+            return;
+        }
         let closing = matches!(event, WindowEvent::CloseRequested);
         if !closing && !matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_)) {
             return;
@@ -173,6 +176,7 @@ pub fn use_window_persistence() {
                 store.set_setting_quiet(KEY, &s.encode());
             }
             if closing {
+                crate::mini::close();
                 let _ = store.peek(|db| db.checkpoint());
             }
             return;
@@ -269,19 +273,21 @@ pub fn use_themed_titlebar() {
     let win = use_window();
     let w2 = win.clone();
     use_effect(move || {
-        apply_frame(&win, *ui.theme.read());
+        apply_frame(&win, &ui.theme.read());
     });
     // Windows can redraw the frame with its own accent border when focus changes: re-apply
     // ours then. (Not on every resize step: that made dragging a snap divider laggy.)
     use_wry_event_handler(move |event, _| {
         use dioxus::desktop::tao::event::{Event, WindowEvent};
-        if let Event::WindowEvent { event: WindowEvent::Focused(true), .. } = event {
-            apply_frame(&w2, *ui.theme.peek());
+        if let Event::WindowEvent { window_id, event: WindowEvent::Focused(true), .. } = event {
+            if *window_id == w2.id() {
+                apply_frame(&w2, &ui.theme.peek());
+            }
         }
     });
 }
 
-fn apply_frame(win: &dioxus::desktop::DesktopContext, theme: crate::state::Theme) {
+fn apply_frame(win: &dioxus::desktop::DesktopContext, theme: &crate::theme::Theme) {
     #[cfg(windows)]
     {
         use dioxus::desktop::tao::platform::windows::WindowExtWindows;
@@ -324,6 +330,7 @@ pub fn close_app(store: &crate::store::Store, win: &dioxus::desktop::DesktopCont
         store.set_setting_quiet(KEY, &s.encode());
     }
     let _ = store.peek(|db| db.checkpoint());
+    crate::mini::close();
     win.close();
 }
 

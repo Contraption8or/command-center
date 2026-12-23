@@ -19,11 +19,8 @@ use dioxus::prelude::*;
 
 pub static DEF: WidgetDef = WidgetDef {
     id: "events",
-    title: "Upcoming",
+    title: "Calendar",
     icon: icons::CALENDAR,
-    cols: 4,
-    rows: 2,
-    card,
     full,
     commands,
     search: Some(search),
@@ -184,7 +181,8 @@ fn EventRow(event: Event, compact: bool) -> Element {
     }
 }
 
-fn card() -> Element {
+/// The next seven days, with a form to add to them, for a small panel.
+pub fn upcoming() -> Element {
     let store = use_store();
     let today = *use_ui().today.read();
     let to = today + Duration::days(6);
@@ -196,6 +194,8 @@ fn card() -> Element {
         .filter(|(_, v, t)| !v.is_empty() || !t.is_empty())
         .collect();
     rsx! {
+        div { class: "pane",
+        NewEvent {}
         div { class: "agenda compact", "data-list": "",
             if days.is_empty() { div { class: "muted empty-line", "Nothing in the next 7 days" } }
             for (day, evs, dls) in days {
@@ -205,6 +205,7 @@ fn card() -> Element {
                     for t in dls { DeadlineRow { key: "t{t.id}", task: t, compact: true } }
                 }
             }
+        }
         }
     }
 }
@@ -301,9 +302,56 @@ fn full() -> Element {
             div { class: "cal-side",
                 if let Some(e) = selected.clone() {
                     editor::EventEditor { key: "{e.id}", event: e.clone(), autofocus: JUST_CREATED() == Some(e.id) }
+                } else {
+                    div { class: "panel", h3 { "New event" } NewEvent {} }
                 }
                 tzpanel::TzPanel { event: selected }
             }
+        }
+    }
+}
+
+/// The event form: what, when and for how long. No start time = all day.
+#[component]
+fn NewEvent() -> Element {
+    let store = use_store();
+    let ui = use_ui();
+    let today = *ui.today.read();
+    let mut title = use_signal(String::new);
+    let mut date = use_signal(|| None::<NaiveDate>);
+    let mut start = use_signal(|| None::<NaiveTime>);
+    let mut end = use_signal(|| None::<NaiveTime>);
+    let on = date().unwrap_or(today);
+    let mut add = move || {
+        let t = title.peek().trim().to_string();
+        if t.is_empty() {
+            return;
+        }
+        let (s, e) = (*start.peek(), *end.peek());
+        let input = EventInput { title: t, date: on, start: s, end: s.and(e), end_date: None, location: String::new(), notes: String::new() };
+        match store.write(|db| events::add(db, &input)) {
+            Ok(_) => {
+                title.set(String::new());
+                start.set(None);
+                end.set(None);
+            }
+            Err(e) => ui.error(format!("Couldn't add the event: {e}")),
+        }
+    };
+    let mut add2 = add.clone();
+    rsx! {
+        div { class: "form event",
+            div { class: "form-main",
+                input { class: "input", placeholder: "Add an event", spellcheck: "false", value: "{title}",
+                    oninput: move |e| title.set(e.value()),
+                    onkeydown: move |e| if e.key() == Key::Enter { add(); } }
+            }
+            crate::date_picker::DatePicker { value: Some(on), onchange: move |d| date.set(d) }
+            crate::date_picker::TimePicker { value: start(), clearable: true, placeholder: "All day", onchange: move |t| start.set(t) }
+            if start().is_some() {
+                crate::date_picker::TimePicker { value: end(), clearable: true, placeholder: "No end", onchange: move |t| end.set(t) }
+            }
+            button { class: "btn primary", disabled: title.read().trim().is_empty(), onclick: move |_| add2(), "Add" }
         }
     }
 }
@@ -357,7 +405,7 @@ fn DayBlock(day: NaiveDate, events: Vec<Event>, deadlines: Vec<Task>) -> Element
 
 fn commands() -> Vec<Command> {
     vec![
-        Command::new("Go to", icons::CALENDAR, "Upcoming events", Action::Open(View::Widget("events"))).keywords("calendar agenda").shortcut("Ctrl+2"),
+        Command::new("Go to", icons::CALENDAR, "Calendar", Action::Open(View::Widget("events"))).keywords("calendar agenda"),
         Command::new("Create", icons::PLUS, "New event", Action::Run(new_event)).keywords("calendar meeting"),
     ]
 }

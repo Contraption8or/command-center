@@ -371,7 +371,7 @@ pub fn snapshot(db: &Db, now: NaiveDateTime, h12: bool) -> String {
     if !up.is_empty() {
         let _ = writeln!(s, "\nUpcoming tasks (by day):");
         for t in up.iter().take(60) {
-            let _ = writeln!(s, "- #{} [{}] {}{}", t.id, t.scheduled_for.format("%a %m-%d"), t.title, task_meta(t, today));
+            let _ = writeln!(s, "- #{} [{}] {}{}", t.id, if t.scheduled_for == tasks::LATER { "later".to_string() } else { t.scheduled_for.format("%a %m-%d").to_string() }, t.title, task_meta(t, today));
         }
     }
 

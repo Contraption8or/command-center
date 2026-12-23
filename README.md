@@ -1,8 +1,6 @@
 # Command Center
 
-A local-first personal dashboard for Windows. One window shows your tasks, upcoming events, habits and goals, projects and quick notes, and stays out of the way while you edit. Written in Rust with [Dioxus](https://dioxuslabs.com) (desktop) and SQLite. Your data never leaves your machine.
-
-> **Status:** all modules except **Spending** are built. Spending is on hold: its card shows this month's and last month's totals from sample data, and its full view is a placeholder (see [Roadmap](#roadmap)).
+A local-first personal dashboard for Windows. Plan your week, track tasks, habits, goals and projects, and keep notes and a calendar in panels you arrange into workspaces, with a small pop-out window for while you work. Written in Rust with [Dioxus](https://dioxuslabs.com) (desktop) and SQLite. Your data never leaves your machine.
 
 ---
 
@@ -10,8 +8,10 @@ A local-first personal dashboard for Windows. One window shows your tasks, upcom
 
 - [Setup](#setup)
 - [First run](#first-run)
-- [Overview and window](#overview-and-window)
-- [Modules](#modules): [Tasks](#tasks) · [Upcoming events](#upcoming-events) · [Habits & goals](#habits--goals) · [Projects](#projects) · [Quick notes](#quick-notes)
+- [Workspaces and panels](#workspaces-and-panels)
+- [Pop-out window](#pop-out-window)
+- [Themes](#themes)
+- [Modules](#modules): [Planner](#planner) · [Tasks](#tasks) · [Progress](#progress) · [Calendar](#calendar) · [Habits & goals](#habits--goals) · [Projects](#projects) · [Quick notes](#quick-notes)
 - [Phone](#phone)
 - [Command palette and quick add](#command-palette-and-quick-add)
 - [Keyboard shortcuts](#keyboard-shortcuts)
@@ -63,54 +63,95 @@ cargo test --workspace             # unit tests (all core logic is tested withou
 - **Sample data:** the app starts with realistic sample data (Minecraft-channel projects, tasks, events, habits and so on), dated around today. When you're ready, go to **Settings → Data → Sample data → Clear**. Only sample rows are removed; anything you've added stays.
 - **Global hotkey:** the default is `Ctrl+Alt+Space`. If another program already uses it, Settings → Shortcuts shows a warning; type another combination there and press **Apply**. See [Changing the global hotkey](#changing-the-global-hotkey).
 - **Dates and times** are picked with the app's own popups (in your theme): a month calendar with **Today**, and hour / minute / AM-PM columns that follow your 12- or 24-hour clock setting, each with **Clear** where the value is optional.
-- **Theme and clock:** dark theme and a 12-hour clock are the defaults. Change either in **Settings → Appearance**. Themes: **Dark**, **Light** and **Plum** (the warm plum palette from Plum Pomodoro); `Ctrl+K` → *Theme: …* switches too, and `Ctrl+Shift+L` toggles light and dark.
+- **Theme and clock:** a dark theme and a 12-hour clock are the defaults. Change either in **Settings → Appearance** (see [Themes](#themes)).
 
-## Overview and window
+## Workspaces and panels
 
-- **Overview** (`Ctrl+0`): a grid with one card per module. Click ↗ on a card, its icon in the side rail, or `Ctrl+1…8` to open the module's full view. `Esc` goes back.
-- **Split view:** drag a module's icon in the side rail onto another module's icon to show both side by side, each in its own pane (the one you dropped on stays left). Drag an icon onto the open module to put it beside it, or onto a pane to replace that pane (dropping the other pane's module swaps them). Drag the divider to resize; its position is remembered. Each pane's ↗ shows that module alone and × closes the pane. Clicking a rail icon goes back to a single module.
-- **Customize the dashboard** by clicking the ✎ pencil in the top bar of the overview (or `Ctrl+K` → *Customize dashboard*). The cards stay live while you arrange them, so you see exactly what you'll get:
-  - **Move:** drag a card anywhere. The others reflow around it as you go.
-  - **Resize:** drag a card's right edge, bottom edge or corner. It snaps to grid slots, from 3 to 12 columns wide and 1 to 4 rows tall; the corner of the card header shows its current size, e.g. `4 × 2`.
-  - **Hide** a card with ×. Hidden cards appear as **+ Name** buttons in the top bar; click one to bring it back.
-  - **Reset** restores the defaults, and **Done** (or `Esc`) leaves edit mode. Changes save as you make them.
-  - **Settings → Dashboard** has the same controls as a list (preset widths and heights, ↑ ↓ to reorder).
-  - The side rail and the `Ctrl+number` shortcuts keep their fixed order, so muscle memory doesn't change when you rearrange cards.
-  - Below 1150 px of window width, cards fall back to half or full width so they stay readable.
-- **Fills any window size:** cards share the full width and height of the window and scroll inside when content is longer. Text never grows with the window: on wide windows the gaps and padding open up instead, and lists show more items. To make everything bigger or smaller, set **Settings → Appearance → Interface size** (90–150%, default 100%).
+Everything lives in panels docked in a **workspace**, much like Premiere Pro. The app starts with five: **Plan**, **Overview**, **Projects**, **Calendar** and **Focus**.
+
+- **Move a panel** by dragging its tab. A highlight shows where it will land:
+  - the middle or tab strip of another panel stacks it there as a tab
+  - an edge of another panel splits that panel
+  - the left, right or bottom edge of the window runs it along that whole side
+- **Add a panel** with **+** beside the tabs, or by dragging its icon in from the side rail. Close one with the × on its tab.
+- **Resize** by dragging the gap between panels.
+- **Fill the window** with one panel: click its rail icon or double-click its tab. `Esc` goes back to the workspace.
+- **Jump to a panel** with `Ctrl+1…9`: it comes forward if the workspace has it, and opens on its own otherwise.
+- **Two side by side, fast:** drop one rail icon on another to get a workspace with just those two.
+- **Workspaces button** (top left): switch, create (from what's on screen), rename, reorder, duplicate and delete workspaces. **Save layout** makes the current arrangement the one that **Reset layout** returns to. `Alt+1…9` switches too.
+
+Changes to a layout are kept as you make them, and each workspace remembers its own.
+
+- **Fits any size:** panels scroll inside, and rearrange themselves when they're narrow. To make everything bigger or smaller, set **Settings → Appearance → Interface size** (90–150%, default 100%).
 - **The window remembers** its size, position and maximized state between sessions. If it was last on a monitor that's no longer connected, it reopens centered on your main screen.
-- **Motion:** views, overview cards, calendar views, side panels and overlays animate in briefly (about a quarter second, opacity and position only). With Windows' *Animation effects* turned off, the app's animations are off too.
+- **Motion** is kept to brief fades. With Windows' *Animation effects* turned off, they're off too.
 - **One copy at a time:** opening Command Center while it's already running brings the open window to the front instead of starting a second copy.
 - **Saving:** every change is written to disk the moment you make it, and closing the app folds everything into the main database file. If a save ever fails, an error toast says so.
 - **No Windows title bar** (like Discord): the app draws its own minimize, maximize and close buttons at the right of the top bar, so it fills the screen edge to edge when snapped or maximized. Drag the top bar (or empty space in the side rail) to move the window; Windows snapping still works. Double-click there to maximize or restore. Resize from any edge as usual.
 - **No loading screens:** everything is read from the local database instantly.
 
+## Pop-out window
+
+Click the small-window button in the top bar, or press `Ctrl+M`, for a little window with four tabs:
+
+- **To-do:** today's progress and list. Add, check off, rename (click the text) and delete tasks.
+- **Habits:** this week's grid.
+- **Projects:** progress and next steps. Click one to open it in the main window.
+- **Schedule:** what's left of today's routine.
+
+It stays on top of other apps (📌 turns that off), remembers where you left it, and updates together with the main window. It closes when the main window does.
+
+## Themes
+
+**Settings → Appearance** has five solid themes and six gradient ones. To make your own, pick the closest one and click **Customize**:
+
+- Every color has a picker and a text box for its hex value.
+- **Gradient:** 1–5 colors, with sliders for strength and angle. Remove them all for a solid theme.
+- Edits apply as you make them and save by themselves. The built-in themes are never changed; you always edit a copy.
+
+`Ctrl+K` → *Theme: …* switches between the built-in themes, and `Ctrl+Shift+L` toggles light and dark. A phone set to *Same as PC* uses the same theme.
+
 ## Modules
+
+### Planner
+
+The week as columns, Monday to Sunday, plus **Later** for things without a day yet. Each column shows that day's events, its tasks and how many are done; the bar at the top is the whole week.
+
+- **Add:** type in the box at the bottom of a day and press `Enter`, or use the form at the top to choose the day and project.
+- **Move:** drag a task to another day, to Later, or up and down within a day.
+- **Edit:** click a task. Everything about it opens underneath.
 
 ### Tasks
 
-- **Card:** today's list with an add field. Check items off in place; click a title to open it in the full view.
-- **Full view** (`Ctrl+1`): today's list on the left and upcoming days on the right, grouped by day.
-- **Add field:** accepts the [quick-add tokens](#quick-add-syntax) `!fri`, `@tomorrow` and `#project`. A hint shows how your text was read, and focus stays in the field so you can add several tasks in a row.
+- **Today panel:** today's progress and list, with a box to add to it.
+- **Tasks panel:** every open task, grouped by day or by project, with a filter.
+- **Add a task** by typing it and pressing `Enter`. Choose a day and project beside it, or type the [quick-add tokens](#quick-add-syntax) `!fri`, `@tomorrow` and `#project`; a hint shows how they were read.
+- **Later:** the date picker's **Later** plans a task for no particular day. It waits at the end of the list and never counts as late.
 - **Detail editor:** click a task to edit its title, notes, due date, which day's list it's on, and its project, or to delete it. Changes save as you type.
-- **Step tasks:** add `x3` (2–99) to a task, e.g. `Edit ep 8 x3`, to split it into 3 steps. The check circle becomes a progress ring: each click checks off one step (`1/3 · 33%`), right-click (or `Shift+Space`) undoes one, and the last step completes the task. Change the number of steps in the detail editor. Projects that track progress from tasks count partial steps.
+- **Step tasks:** add `x3` (2–99) to a task, e.g. `Edit ep 8 x3`, to split it into 3 steps. The check box becomes a progress ring: each click checks off one step (`1/3 · 33%`), right-click (or `Shift+Space`) undoes one, and the last step completes the task. Change the number of steps in the detail editor. Projects that track progress from tasks count partial steps.
 - **Deadlines and reminders:** in a task's editor, set a **due time** next to the due date (or type `!fri 5pm` / `!5pm` when adding it), **Remind daily at** a time, and a **Reward for finishing**. You get a desktop reminder an hour and 5 minutes before a deadline, and every day at the daily time until it's done. The reward is worked into the reminder as a proper sentence ("Finish it in the next hour and you can play Minecraft.", "…and you've earned pizza.", "…and you can spend some time gaming."), and the editor previews exactly what it will say. Rows show the due time and a bell for daily reminders.
-- **Move tasks between days:** drag a task onto another day's list, such as from Upcoming → Tomorrow into **Today**; it lands where you drop it. Upcoming rows also have a ← **Move to today** button, and the editor has **Today** for future tasks (and **Tomorrow** for today's).
+- **Move tasks between days:** drag a task onto another day's list, such as from Tomorrow into **Today**; it lands where you drop it. Upcoming rows also have a ← **Move to today** button, and the editor has **Today** for future tasks (and **Tomorrow** for today's).
 - **Reorder:** drag a task by its handle, or select a row and press `Ctrl+↑` / `Ctrl+↓`.
 - **Carry-over:** at startup and whenever the date changes, unfinished tasks from earlier days move to the top of today's list. The app checks the date every 30 seconds and when the window gets focus.
   - A ↻ chip shows how many days a task has slipped, and turns amber at 3 or more.
   - Moving a task to another day yourself resets that count.
 - **Chips:** due dates show red when overdue and amber when due today.
-- **Done tasks** sink to the bottom. In the full view they're hidden behind **Show done**.
+- **Done tasks** sink to the bottom. They're hidden behind **Show done**.
 - **Delete:** a toast offers **Undo** (or `Ctrl+Z`) for about 7 seconds.
 
-### Upcoming events
+### Progress
+
+- **Today, this week and habits** at a glance; the week is compared with the same days last week.
+- **Tasks done per day** for the last 14 days. Hover a bar for its date.
+- **Projects, habits and goals**, each with its progress bar and what you did this week. Click a project to open it.
+
+### Calendar
 
 **Reminders:** a desktop notification 5 minutes before a timed event starts (not for all-day or checked-off events). Every reminder also appears inside the app and flashes the taskbar button, so it isn't missed. Turn them off, or send a test, in **Settings → Reminders**; if Windows notifications are switched off for the PC, that section says so and opens the right Windows settings page.
 **Task deadlines on the calendar:** open tasks with a due date appear in the agenda, week and month views, marked with a flag in amber. In the week view a deadline with a time is a labelled line at that time, and one without a time sits in the all-day row. Click one to open the task. Checking the task off removes it from the calendar.
 
-- **Card:** the next 7 days as a compact agenda, skipping empty days.
-- **Full view** (`Ctrl+2`) has three views (your choice is remembered). Use ‹ **Today** › to move between weeks or months.
+- **Upcoming panel:** the next 7 days, skipping empty ones, with a form to add an event.
+- **Calendar panel** has three views (your choice is remembered). Use ‹ **Today** › to move between weeks or months.
   - **Agenda:** the next **7 or 14 days**, listing every day so you can see the gaps. Hover a day and press **+** to add an event on it. An event happening now has a green bar; finished ones are dimmed.
   - **Week:** a Monday–Sunday time grid with an all-day row and a red line at the current time. It opens scrolled to the morning, or to just before now.
     - **Drag on empty space** to create an event over that time range, in 15-minute steps. A single click makes a one-hour event. The new event opens in the editor with its title selected.
@@ -126,7 +167,7 @@ cargo test --workspace             # unit tests (all core logic is tested withou
   - An end time before the start runs past midnight, so a 10 PM–1 AM stream works.
 - **Color:** pick one of eight colors (or Default, the theme accent) in the editor or from the right-click menu. Week blocks, month entries and the agenda dot all use it.
 - **Delete:** in the editor or from the right-click menu, with Undo.
-- **Check off an event:** right-click it (in the overview's Upcoming card, the agenda, week or month) → **Mark as done**. It's added to today's completed tasks and shows struck through with a check. **Mark as not done** removes that task again; deleting the task, or un-checking it in Tasks, also un-checks the event.
+- **Check off an event:** right-click it (in the Upcoming panel, the agenda, week or month) → **Mark as done**. It's added to today's completed tasks and shows struck through with a check. **Mark as not done** removes that task again; deleting the task, or un-checking it in Tasks, also un-checks the event.
 - **Quick add:** use the `e` prefix, for example `e Dentist @fri 9:15-10`. See [Quick-add syntax](#quick-add-syntax).
 
 #### Timezones
@@ -162,8 +203,8 @@ Connecting Google means implementing `EventSource` for the Calendar API (OAuth s
 
 ### Habits & goals
 
-- **Card:** each habit shows a check button for today, its last 7 days as dots, and its current streak (`9d` = days, `3w` = weeks). Open goals and their progress bars are listed below.
-- **Full view** (`Ctrl+3`): habits on the left, goals on the right.
+- **Habit tracker panel:** this week, Monday to Sunday, one row per habit. Click a day to check it. Each row shows the count so far and the streak (`9d` = days, `3w` = weeks).
+- **Habits & goals panel:** the same grid with each habit's history, and goals beside it. Both have a form to add more.
 
 **Habits** are **daily** or **N times a week** (1–7). Weeks start on Monday.
 
@@ -189,14 +230,9 @@ Connecting Google means implementing `EventSource` for the Calendar API (OAuth s
 
 ### Projects
 
-- **Card:** active, planned and paused projects, each with status, next action and progress bar.
-- **Board** (`Ctrl+4`): projects grouped by status (Active, Planned, Paused, Idea, Done), with filter tabs at the top. Done projects are collapsed until you click **Show**.
-- **Project cards** show:
-  - the description and the next action (→)
-  - progress
-  - done/total linked tasks and the number of linked notes
-  - "auto" when progress comes from tasks
-- **Detail panel:** click a card to edit its name, status, next action, description and color. Everything saves as you type.
+- **Project status panel:** active, planned and paused projects with progress, tasks done and next step.
+- **Projects panel:** a table with status, progress, tasks done, what got done this week and the next step. Change the status or next step right in the row, and filter by status at the top. The box above adds a project, whose progress starts out counting its tasks.
+- **Detail panel:** click a project to edit its name, status, next action, description and color. Everything saves as you type.
 - **Progress** is set per project:
   - **Manual:** drag the bar to set it, in steps of 5%. Marking a manual project **Done** fills it to 100%.
   - **From tasks:** done ÷ total of the linked tasks, updated live as you tick tasks off anywhere.
@@ -208,8 +244,7 @@ Connecting Google means implementing `EventSource` for the Calendar API (OAuth s
 
 ### Quick notes
 
-- **Scratchpad card:** your notes list (pinned first, then most recently edited) next to an editor. Pick a note and type; it saves on every keystroke.
-- **Full view** (`Ctrl+6`): a searchable list next to an editor with **Write / Split / Preview** modes (your choice is remembered).
+- **Notes panel:** a searchable list next to an editor with **Write / Split / Preview** modes (your choice is remembered).
 - **Markdown:** headings, bold/italic, lists, `- [ ]` checklists, tables, code, quotes and links.
   - Click a checkbox in the preview to tick it; the source text updates to match.
   - Links open in your default browser. Only `http`, `https` and `mailto` links are followed.
@@ -224,8 +259,8 @@ Connecting Google means implementing `EventSource` for the Calendar API (OAuth s
 
 Time blocks that repeat every week (`Ctrl+8`). It starts with a base week: two three-hour work blocks each weekday, with weekends free.
 
-- **Card:** what's on now and what's left today.
-- **Full view:** a Monday–Sunday grid. **Drag on empty space** to add a block, **drag a block** to move it, and **drag its bottom edge** to change its end.
+- **Schedule panel:** what's on now and what's left today.
+- **Routine panel:** a Monday–Sunday grid. **Drag on empty space** to add a block, **drag a block** to move it, and **drag its bottom edge** to change its end.
 - **Editor:** name, times, what it's for on that day, which days it repeats on, and a color. For a block on several days, **Change it on** picks whether edits, drags and Delete apply to all of them or just that day. What it's for is always per day.
 - Changing a block on just one day makes it separate from the others. Dropping a block on another day moves only that one.
 - **Reset** goes back to the base week. Moves, deletes and resets can be undone.
@@ -256,7 +291,6 @@ Chat with Claude about your plans (`Ctrl+7`, the ✦ icon in the rail, or `Ctrl+
 - **Stop** cancels a reply in progress. **Retry** resends after an error. **New chat** starts fresh.
 - The header shows tokens used this chat and an estimated cost at list prices.
 - Chats are not saved: closing the app or starting a new chat clears them.
-- The ✦ card on the overview (hidden by default; show it from the dashboard's edit mode or Settings → Dashboard) has a quick "Ask Claude" box.
 
 **What gets sent, and the cost**
 
@@ -284,7 +318,7 @@ Command Center can serve a phone-sized version of itself to your phone. It works
 **In the browser:** scan the QR code with the phone's camera and open the link. That pairs the phone. You can also open the address shown and type the code instead. **New code** unpairs every phone and app.
 
 **What's on the phone:**
-- **Today:** today's tasks, the next 7 days, habits, goals, active projects, spending and recent notes. The **+** button is quick add, with the same syntax as the PC (`e` events, `n` notes, `!fri 5pm`, `@tomorrow`, `#project`, `x3`).
+- **Today:** today's tasks, the next 7 days, habits, goals, active projects and recent notes. The **+** button is quick add, with the same syntax as the PC (`e` events, `n` notes, `!fri 5pm`, `@tomorrow`, `#project`, `x3`).
 - **Tasks:** today and upcoming. Check off tasks or steps, use ← to move a task to today, and tap a task to edit everything the PC editor has: due date and time, list day, project, steps, daily reminder, reward (with the reminder preview), notes, order and delete.
 - **Calendar:** an agenda (7 or 14 days) and a month view, with task deadlines. Add, edit, recolor, check off or delete events. Each event shows its time in your saved timezones and has the Discord copy buttons.
 - **Notes:** search, read (tap a checkbox to tick it), edit in Markdown, pin, link to a project and delete.
@@ -302,7 +336,7 @@ Command Center can serve a phone-sized version of itself to your phone. It works
 - **Reminders still go off on the PC.** The phone doesn't show notifications, because browsers only allow them on HTTPS pages.
 - **Home network address:** it can change when your router gives the PC a new one. If it does, pair again from Settings, or use Tailscale, whose address doesn't change.
 - **Pickers:** the phone uses Android's own date and time pickers, which follow the phone's light or dark mode.
-- **Not on the phone:** the week time grid with dragging, editing an event in another zone's time, the dashboard layout editor, and PC-only settings (data folder, backups, hotkey).
+- **Not on the phone:** the week time grid with dragging, editing an event in another zone's time, workspaces, the theme editor, and PC-only settings (data folder, backups, hotkey).
 - **Security:** only paired phones can read or change anything. The code is 12 characters, and after 20 wrong tries the PC refuses all phone requests for a few minutes. Traffic on your home network isn't encrypted; over Tailscale it is.
 
 ## Command palette and quick add
@@ -348,8 +382,10 @@ e Rent due @2026-12-01              all-day event (no time given)
 | `Ctrl+K` | Command palette (press again to close) |
 | `Ctrl+J` | Quick add |
 | `Ctrl+Alt+Space` *(default, configurable)* | **Global** quick add, from any app |
-| `Ctrl+0` | Overview |
-| `Ctrl+1` … `Ctrl+8` | Tasks · Upcoming · Habits & goals · Projects · Spending · Notes · Claude · Routine |
+| `Ctrl+0` | Back to the workspace |
+| `Alt+1` … `Alt+9` | Switch workspace |
+| `Ctrl+M` | Pop-out window |
+| `Ctrl+1` … `Ctrl+9` | Planner · Tasks · Calendar · Projects · Habits & goals · Progress · Routine · Notes · Claude |
 | `Ctrl+N` | New note |
 | `Ctrl+F` | Search notes (in the notes view) |
 | `Ctrl+,` | Settings |
@@ -357,7 +393,7 @@ e Rent due @2026-12-01              all-day event (no time given)
 | `Ctrl+Z` | Undo the last delete while its toast is showing |
 | Right-click a time | Copy it as a Discord timestamp (or as text for every zone) |
 | Right-click an event | Mark it done, recolor or delete it, or copy its time |
-| `Esc` | Leave a text field → close an overlay → leave dashboard edit mode → back to the overview |
+| `Esc` | Leave a text field → close an overlay → back to the workspace |
 | `↑` `↓` `Enter` | Move and run in the palette |
 
 **Task lists** (select a row by clicking its empty space or with `Tab`):
@@ -439,6 +475,7 @@ command-center/
       src/migrations/*.sql      schema, one file per version (never edit a shipped one)
       src/model.rs              quick-add apply, project lookup, overview summary
       src/model/tasks.rs        task lists, carry-over, reorder, search, undo
+      src/model/progress.rs     tasks done per day and per project
       src/model/notes.rs        notes, search, checkbox toggling
       src/model/projects.rs     projects, task-based progress, delete/undo with re-linking
       src/model/events.rs       events, day ranges, multi-day and overnight handling
@@ -455,14 +492,17 @@ command-center/
       src/seed.rs               sample data, clear and reload
       src/backup.rs             export, restore, daily automatic backups
     app/                        command-center: the Dioxus desktop app
-      assets/style.css          the only stylesheet; theme tokens at the top
+      assets/style.css          base styles and module views
+      assets/dock.css           top bar, rail, docked panels, planner, progress, theme editor, pop-out
       src/main.rs               database bootstrap, window config
       src/window_state.rs       window size/position/maximized persistence, themed title bar, app icon
       src/updates.rs            update check against GitHub Releases, banner
-      src/layout.rs             overview layout (order, size, visibility)
+      src/theme.rs              built-in and custom themes → CSS variables
+      src/panels.rs             every panel that can be docked
+      src/mini.rs               pop-out window
       src/store.rs              Store: DB handle + change signal
       src/state.rs              Ui signals, View, Command, Action, toasts with undo
-      src/shell/                rail, top bar, grid, dashboard edit mode, palette, quick add, settings, keys, layout editor, time menu
+      src/shell/                rail, top bar, docking (dock.rs, layout.rs), theme editor, palette, quick add, settings, keys, time menu
       assets/calendar.css       week/month grid, timezone panel and time-menu styles
       assets/assistant.css      Claude chat, proposal cards
       src/widgets/              one folder per module + REGISTRY
@@ -500,32 +540,30 @@ Example: a *Video pipeline* widget (script → record → edit → published).
        id: "pipeline",            // stable forever: used in saved settings and layout
        title: "Pipeline",
        icon: icons::PROJECTS,     // or add a new path in icons.rs
-       cols: 4, rows: 2,          // default footprint on the 12-column grid
-       card, full, commands,
+       full, commands,
        search: None,              // or Some(fn(&Db, &str) -> Vec<Hit>) for palette content search
        open_item: None,           // or Some(fn(i64)): select that item before the full view opens
        on_message: None,          // or Some(fn(&Store, Ui, &str)): page messages "pipeline:…"
    };
 
-   fn card() -> Element {
+   fn full() -> Element {
        let store = use_store();
        let n = store.read(|db| db.count("SELECT count(*) FROM pipeline_items WHERE stage != 'published'"));
-       rsx! { "{n} in progress" }
+       rsx! { div { class: "pane", "{n} in progress" } }
    }
-   fn full() -> Element { rsx! { div { class: "full", "…" } } }
    fn commands() -> Vec<Command> {
        vec![Command::new("Go to", icons::PROJECTS, "Pipeline", Action::Open(View::Widget("pipeline")))]
    }
    ```
 5. **Register it.** In `crates/app/src/widgets/mod.rs`, add `pub mod pipeline;` and `&pipeline::DEF` to `REGISTRY`.
    - Its position in the list sets its place in the side rail and its `Ctrl+<number>` shortcut.
-   - It's appended to everyone's dashboard automatically, and can be moved, resized or hidden from the dashboard's edit mode or Settings → Dashboard.
+   - It can be docked in any workspace. To put it in a default one, add it in `shell/layout.rs`. Smaller companion panels go in `panels.rs`.
 
 How widget code runs:
 
-- `card` and `full` are plain functions that may use hooks; the shell runs each inside its own keyed component.
+- `full` is a plain function that may use hooks; the shell runs it inside its own keyed component.
 - Use `store.read(..)` while rendering and `store.write(..)` in event handlers.
-- Shared building blocks: `ProgressBar`, `Stat`, `money()`, `ago()`, `tasks::{TaskList, AddTask}`, and toasts with undo (`ui.notify_undo`).
+- Shared building blocks: `ProgressBar`, `ago()`, `tasks::{TaskList, AddTask}`, and toasts with undo (`ui.notify_undo`).
 - Palette entries can run any function through `Action::Run(fn(&Store, Ui))`.
 
 ## Roadmap and known limitations
@@ -535,9 +573,9 @@ How widget code runs:
 3. ~~Quick notes: Markdown editor with autosave, pin, link to project~~
 4. ~~Projects: cards, status, next action, progress (manual or from tasks)~~
 5. ~~Upcoming events: 7–14 day agenda, manual entry, `EventSource` trait for Google Calendar later~~
-6. Spending: manual entry, bank CSV import with column mapping and rules, month comparison, category budgets. *On hold.* The tables (`expenses`, `expense_categories`, `import_profiles`, `category_rules`) and sample data already exist.
+6. Spending *(not in the app yet)*: manual entry, bank CSV import with column mapping and rules, month comparison, category budgets. *On hold.* The tables (`expenses`, `expense_categories`, `import_profiles`, `category_rules`) and sample data already exist.
 7. ~~Habits & goals: daily/weekly habits, streaks, heatmap; goals with target and deadline~~
-8. ~~Polish: saved window state, dashboard customization, daily automatic backups, app icon, README~~
+8. ~~Polish: saved window state, workspaces, themes, pop-out window, daily automatic backups, app icon, README~~
 
 Ideas for later: Google Calendar sync, a system-tray mode (so closing the window keeps the hotkey alive), YouTube channel stats, an upload schedule, and a video pipeline widget.
 

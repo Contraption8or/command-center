@@ -18,9 +18,6 @@ pub static DEF: WidgetDef = WidgetDef {
     id: "routine",
     title: "Routine",
     icon: icons::ROUTINE,
-    cols: 4,
-    rows: 2,
-    card,
     full,
     commands,
     search: None,
@@ -86,7 +83,7 @@ fn reset(store: &Store, ui: Ui) {
 
 fn commands() -> Vec<Command> {
     vec![
-        Command::new("Go to", icons::ROUTINE, "Routine", Action::Open(View::Widget("routine"))).keywords("weekly schedule time blocks habits day plan").shortcut("Ctrl+8"),
+        Command::new("Go to", icons::ROUTINE, "Routine", Action::Open(View::Widget("routine"))).keywords("weekly schedule time blocks habits day plan"),
         Command::new("Create", icons::PLUS, "New routine block", Action::Run(new_block)).keywords("weekly schedule time"),
     ]
 }
@@ -126,9 +123,10 @@ fn DayList(weekday: i64, #[props(default)] rest: bool) -> Element {
     }
 }
 
-fn card() -> Element {
+/// What's on now and what's left today, for a small panel.
+pub fn schedule() -> Element {
     let weekday = routine::weekday(*use_ui().today.read());
-    rsx! { DayList { weekday, rest: true } }
+    rsx! { div { class: "pane", DayList { weekday, rest: true } } }
 }
 
 fn full() -> Element {

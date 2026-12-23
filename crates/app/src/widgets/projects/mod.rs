@@ -1,4 +1,5 @@
-//! Projects: overview card, status board and detail panel with linked tasks and notes.
+//! Projects: a table with progress, status and next step you can edit in place, an inspector
+//! with linked tasks and notes, and a small status panel.
 
 mod detail;
 
@@ -13,9 +14,6 @@ pub static DEF: WidgetDef = WidgetDef {
     id: "projects",
     title: "Projects",
     icon: icons::PROJECTS,
-    cols: 8,
-    rows: 2,
-    card,
     full,
     commands,
     search: Some(search),
@@ -32,14 +30,19 @@ static FILTER: GlobalSignal<Option<&'static str>> = Signal::global(|| None);
 
 pub fn new_project(store: &Store, ui: Ui) {
     let status = FILTER().filter(|s| *s != "done").unwrap_or("planned");
-    if let Ok(id) = store.write(|db| projects::add(db, "New project", status)) {
+    if let Ok(id) = store.write(|db| {
+        let id = projects::add(db, "New project", status)?;
+        projects::set_from_tasks(db, id, true)?;
+        Ok(id)
+    }) {
         *SELECTED.write() = Some(id);
         *JUST_CREATED.write() = Some(id);
         ui.open(View::Widget("projects"));
     }
 }
 
-fn card() -> Element {
+/// Open projects and how far along each is, for a small panel.
+pub fn status() -> Element {
     let store = use_store();
     let ui = use_ui();
     let list: Vec<Project> = store
@@ -48,53 +51,89 @@ fn card() -> Element {
         .filter(|p| matches!(p.status.as_str(), "active" | "planned" | "paused"))
         .collect();
     rsx! {
-        div { class: "proj-rows",
-            if list.is_empty() { div { class: "muted empty-line", "No active projects" } }
+        div { class: "pane",
+            NewProject {}
+            if list.is_empty() { div { class: "empty-line", "No open projects" } }
             for p in list {
                 button {
                     key: "{p.id}",
-                    class: "proj-row",
+                    class: "track",
                     onclick: move |_| { *SELECTED.write() = Some(p.id); ui.open(View::Widget("projects")); },
-                    span { class: "dot", style: "background: {p.color}" }
-                    div { class: "proj-row-main",
-                        div { class: "proj-row-name",
-                            span { "{p.name}" }
-                            span { class: "pill pill-{p.status}", "{status_label(&p.status)}" }
-                        }
-                        if !p.next_action.is_empty() {
-                            div { class: "proj-row-next", Icon { d: icons::ARROW_RIGHT } "{p.next_action}" }
-                        }
+                    div { class: "track-top",
+                        i { class: "dot", style: "background: {p.color}" }
+                        span { class: "ell", "{p.name}" }
+                        div { class: "grow" }
+                        span { class: "muted num", "{p.tasks_done}/{p.tasks_open + p.tasks_done} tasks" }
+                        b { class: "track-n num", "{p.percent()}%" }
                     }
-                    div { class: "proj-row-progress",
-                        ProgressBar { pct: p.percent(), color: p.color.clone() }
-                        span { class: "pct", "{p.percent()}%" }
-                    }
+                    ProgressBar { pct: p.percent(), color: p.color.clone() }
+                    if !p.next_action.is_empty() { div { class: "track-next", Icon { d: icons::ARROW_RIGHT } span { class: "ell", "{p.next_action}" } } }
                 }
             }
         }
     }
 }
 
+/// The project form: a name and where it stands. Progress starts out counting its tasks.
+#[component]
+fn NewProject() -> Element {
+    let store = use_store();
+    let mut name = use_signal(String::new);
+    let mut status = use_signal(|| "active");
+    let mut add = move || {
+        let n = name.peek().trim().to_string();
+        let st = *status.peek();
+        if n.is_empty() {
+            return;
+        }
+        if let Ok(id) = store.write(|db| {
+            let id = projects::add(db, &n, st)?;
+            projects::set_from_tasks(db, id, true)?;
+            Ok(id)
+        }) {
+            name.set(String::new());
+            *SELECTED.write() = Some(id);
+        }
+    };
+    let mut add2 = add.clone();
+    rsx! {
+        div { class: "form",
+            div { class: "form-main",
+                input { class: "input", placeholder: "Add a project", spellcheck: "false", value: "{name}",
+                    oninput: move |e| name.set(e.value()),
+                    onkeydown: move |e| if e.key() == Key::Enter { add(); } }
+            }
+            StatusSelect { value: status().to_string(), onchange: move |s| status.set(s) }
+            button { class: "btn primary", disabled: name.read().trim().is_empty(), onclick: move |_| add2(), "Add" }
+        }
+    }
+}
+
+#[component]
+fn StatusSelect(value: String, onchange: EventHandler<&'static str>) -> Element {
+    rsx! {
+        select { class: "input", title: "Status",
+            onclick: move |e| e.stop_propagation(),
+            onchange: move |e| if let Some(s) = STATUSES.into_iter().find(|s| *s == e.value()) { onchange.call(s); },
+            for s in STATUSES { option { value: "{s}", selected: value == s, "{status_label(s)}" } }
+        }
+    }
+}
+
 fn full() -> Element {
     let store = use_store();
-    let ui = use_ui();
-    let all = store.read(projects::list);
+    let today = *use_ui().today.read();
+    let mon = cc_core::model::habits::week_start(today);
+    let (all, week) = store.read(|db| (projects::list(db), cc_core::model::progress::done_by_project(db, mon)));
     let filter = FILTER();
-    let mut show_done = use_signal(|| false);
     let selected = SELECTED().and_then(|id| all.iter().find(|p| p.id == id).cloned());
-    let s_new = store.clone();
-    let has_detail = selected.is_some();
-
     let count = |s: &str| all.iter().filter(|p| p.status == s).count();
-    let sections: Vec<&'static str> = match filter {
-        Some(s) => vec![s],
-        None => STATUSES.to_vec(),
-    };
+    let shown: Vec<Project> = all.iter().filter(|p| filter.is_none_or(|f| p.status == f)).cloned().collect();
 
     rsx! {
-        div { class: if has_detail { "projects-full with-detail" } else { "projects-full" },
-            div { class: "projects-main",
-                div { class: "projects-toolbar",
+        div { class: if selected.is_some() { "with-inspector on" } else { "with-inspector" },
+            div { class: "pane",
+                div { class: "toolbar",
                     div { class: "seg small",
                         button { class: if filter.is_none() { "on" }, onclick: move |_| *FILTER.write() = None, "All {all.len()}" }
                         for s in STATUSES {
@@ -105,41 +144,19 @@ fn full() -> Element {
                             }
                         }
                     }
-                    div { class: "grow" }
-                    button { class: "btn primary", onclick: move |_| new_project(&s_new, ui), Icon { d: icons::PLUS } " New project" }
                 }
-                for s in sections {
-                    {
-                        let items: Vec<Project> = all.iter().filter(|p| p.status == s).cloned().collect();
-                        let collapsed = s == "done" && filter.is_none() && !show_done();
-                        let n_items = items.len();
-                        rsx! {
-                            if n_items > 0 || filter.is_some() {
-                                section { key: "{s}", class: "proj-section",
-                                    div { class: "proj-section-head",
-                                        span { class: "pill pill-{s}", "{status_label(s)}" }
-                                        span { class: "muted", "{n_items}" }
-                                        if s == "done" && filter.is_none() {
-                                            button { class: "done-toggle", onclick: move |_| show_done.toggle(),
-                                                if show_done() { "Hide" } else { "Show" }
-                                            }
-                                        }
-                                    }
-                                    if !collapsed {
-                                        div { class: "project-grid",
-                                            for p in items { ProjectCard { key: "{p.id}", project: p } }
-                                        }
-                                    }
-                                    if n_items == 0 && filter.is_some() {
-                                        div { class: "muted empty-line", "No {status_label(s).to_lowercase()} projects" }
-                                    }
-                                }
-                            }
+                NewProject {}
+                if shown.is_empty() { div { class: "empty-line", "No projects" } }
+                if !shown.is_empty() {
+                    div { class: "ptable",
+                        div { class: "pt-row pt-head",
+                            span { "Project" } span { "Status" } span { "Progress" } span { "Tasks" } span { "This week" } span { "Next step" }
                         }
+                        for p in shown { ProjectRow { key: "{p.id}", week: week.get(&p.id).copied().unwrap_or(0), project: p } }
                     }
                 }
             }
-            if let Some(p) = selected {
+            if let Some(p) = selected.clone() {
                 detail::ProjectDetail { key: "{p.id}", project: p, autofocus: JUST_CREATED() == SELECTED() }
             }
         }
@@ -147,43 +164,41 @@ fn full() -> Element {
 }
 
 #[component]
-fn ProjectCard(project: Project) -> Element {
+fn ProjectRow(project: Project, week: i64) -> Element {
+    let store = use_store();
     let p = project;
     let id = p.id;
-    let sel = SELECTED() == Some(id);
-    let pct = p.percent();
-    let tasks_total = p.tasks_open + p.tasks_done;
+    let total = p.tasks_open + p.tasks_done;
+    let mut next = use_signal(|| p.next_action.clone());
+    // Follow edits made in the inspector while this box isn't being typed in.
+    let mut seen = use_signal(|| p.next_action.clone());
+    if *seen.peek() != p.next_action {
+        seen.set(p.next_action.clone());
+        next.set(p.next_action.clone());
+    }
+    let (s_status, s_next) = (store.clone(), store);
     rsx! {
         div {
-            class: if sel { "project-card sel" } else { "project-card" },
-            style: "--pc: {p.color}",
+            class: if SELECTED() == Some(id) { "pt-row sel" } else { "pt-row" },
             tabindex: 0,
-            onclick: move |_| { let next = if SELECTED() == Some(id) { None } else { Some(id) }; *SELECTED.write() = next; },
+            onclick: move |_| { let cur = SELECTED(); *SELECTED.write() = if cur == Some(id) { None } else { Some(id) }; },
             onkeydown: move |e| if e.key() == Key::Enter { *SELECTED.write() = Some(id); },
-            div { class: "pc-head",
-                span { class: "dot", style: "background: {p.color}" }
-                span { class: "pc-name", "{p.name}" }
-            }
-            if !p.description.is_empty() { p { class: "pc-desc", "{p.description}" } }
-            if !p.next_action.is_empty() {
-                div { class: "pc-next", Icon { d: icons::ARROW_RIGHT } span { "{p.next_action}" } }
-            }
-            div { class: "pc-progress",
-                ProgressBar { pct, color: p.color.clone() }
-                span { class: "pct", "{pct}%" }
-            }
-            div { class: "pc-foot",
-                if tasks_total > 0 { span { Icon { d: icons::TASKS } "{p.tasks_done}/{tasks_total}" } }
-                if p.notes > 0 { span { Icon { d: icons::NOTES } "{p.notes}" } }
-                if p.from_tasks { span { class: "muted", "auto" } }
-            }
+            div { class: "pt-name", i { class: "dot", style: "background: {p.color}" } span { class: "ell", "{p.name}" } }
+            StatusSelect { value: p.status.clone(), onchange: move |s| { let _ = s_status.write(|db| projects::set_status(db, id, s)); } }
+            div { class: "pt-prog", ProgressBar { pct: p.percent(), color: p.color.clone() } b { class: "num", "{p.percent()}%" } }
+            span { class: "num", if total == 0 { "–" } else { "{p.tasks_done}/{total}" } }
+            span { class: "num", if week > 0 { "{week} done" } else { "–" } }
+            input { class: "input", value: "{next}", placeholder: "Next step", spellcheck: "false",
+                onclick: move |e| e.stop_propagation(),
+                onkeydown: move |e| e.stop_propagation(),
+                oninput: move |e| { next.set(e.value()); seen.set(e.value()); let _ = s_next.write(|db| projects::set_next_action(db, id, &e.value())); } }
         }
     }
 }
 
 fn commands() -> Vec<Command> {
     vec![
-        Command::new("Go to", icons::PROJECTS, "Projects", Action::Open(View::Widget("projects"))).shortcut("Ctrl+4"),
+        Command::new("Go to", icons::PROJECTS, "Projects", Action::Open(View::Widget("projects"))),
         Command::new("Create", icons::PLUS, "New project", Action::Run(new_project)),
     ]
 }

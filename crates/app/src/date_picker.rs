@@ -5,6 +5,7 @@
 use crate::icons::{self, Icon};
 use crate::state::use_ui;
 use chrono::{Datelike, Duration, NaiveDate, NaiveTime, Timelike};
+use cc_core::model::tasks::LATER;
 use dioxus::prelude::*;
 
 #[component]
@@ -19,14 +20,19 @@ pub fn DatePicker(
     min: Option<NaiveDate>,
     #[props(default)]
     placeholder: Option<String>,
+    /// Offer "Later": planned, but not for any day yet.
+    #[props(default)]
+    later: bool,
 ) -> Element {
     let ui = use_ui();
     let today = *ui.today.read();
     // Where the popup opens (client coordinates of the click), or None when closed.
     let mut open = use_signal(|| None::<(f64, f64)>);
-    let mut month = use_signal(|| value.unwrap_or(today).with_day(1).unwrap());
+    let shown = value.filter(|d| *d != LATER).unwrap_or(today);
+    let mut month = use_signal(|| shown.with_day(1).unwrap());
 
     let label = match value {
+        Some(LATER) => "Later".into(),
         Some(d) if d.year() == today.year() => d.format("%a, %b %-d").to_string(),
         Some(d) => d.format("%b %-d, %Y").to_string(),
         None => placeholder.clone().unwrap_or_else(|| "No date".into()),
@@ -44,7 +50,7 @@ pub fn DatePicker(
             r#type: "button",
             onclick: move |e| {
                 let p = e.client_coordinates();
-                month.set(value.unwrap_or(today).with_day(1).unwrap());
+                month.set(shown.with_day(1).unwrap());
                 open.set(Some((p.x, p.y)));
             },
             Icon { d: icons::CALENDAR }
@@ -89,6 +95,7 @@ pub fn DatePicker(
                             }
                             div { class: "dp-foot",
                                 if clearable { button { class: "dp-link", onclick: move |_| pick(None), "Clear" } }
+                                if later { button { class: "dp-link", onclick: move |_| pick(Some(LATER)), "Later" } }
                                 div { class: "grow" }
                                 if !min.is_some_and(|m| today < m) {
                                     button { class: "dp-link", onclick: move |_| pick(Some(today)), "Today" }
@@ -114,11 +121,13 @@ pub fn TimePicker(
     /// Smaller button, for tight spots like the timezone panel.
     #[props(default)]
     compact: bool,
+    #[props(default = "No time".to_string())]
+    placeholder: String,
 ) -> Element {
     let ui = use_ui();
     let h12 = *ui.h12.read();
     let mut open = use_signal(|| None::<(f64, f64)>);
-    let label = value.map(|t| cc_core::model::events::fmt_time(t, h12)).unwrap_or_else(|| "No time".into());
+    let label = value.map(|t| cc_core::model::events::fmt_time(t, h12)).unwrap_or(placeholder);
     let cur = value.unwrap_or(NaiveTime::from_hms_opt(9, 0, 0).unwrap());
     let set = move |t: NaiveTime| {
         if Some(t) != value {

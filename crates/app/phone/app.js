@@ -62,7 +62,9 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+const LATER = '9999-12-31'; // tasks with no day yet
 function dayLabel(d) {
+  if (d === LATER) return 'Later';
   const t = S.today, n = diffDays(d, t), x = parseDay(d);
   if (n === 0) return 'Today';
   if (n === 1) return 'Tomorrow';
@@ -227,6 +229,8 @@ function applyTheme() {
   const pick = store.get('cc.theme', 'pc');
   const t = pick === 'pc' ? (S ? S.theme : 'dark') : pick;
   document.body.dataset.theme = ['dark', 'light', 'plum'].includes(t) ? t : 'dark';
+  // The PC's own colours, including gradient and custom themes.
+  document.body.style.cssText = pick === 'pc' && S && S.theme_vars ? S.theme_vars : '';
   const bg = getComputedStyle(document.body).getPropertyValue('--bg').trim();
   $('meta[name="theme-color"]').setAttribute('content', bg || '#0e1014');
   // Inside the Android app: match the status and navigation bars.
@@ -380,7 +384,7 @@ function addTaskField(k, project) {
 function upcomingGroups(list, { toToday = true } = {}) {
   const by = new Map();
   for (const t of list) { if (!by.has(t.day)) by.set(t.day, []); by.get(t.day).push(t); }
-  return [...by].map(([d, ts]) => `<div class="day-group"><div class="day-head">${esc(dayLabel(d))}<span class="date">${d === S.today ? '' : longDate(d).split(', ')[1]}</span></div><div class="list">${ts.map((t) => taskRow(t, { toToday })).join('')}</div></div>`).join('');
+  return [...by].map(([d, ts]) => `<div class="day-group"><div class="day-head">${esc(dayLabel(d))}<span class="date">${d === S.today || d === LATER ? '' : longDate(d).split(', ')[1]}</span></div><div class="list">${ts.map((t) => taskRow(t, { toToday })).join('')}</div></div>`).join('');
 }
 
 function taskSheet(id) {
@@ -401,7 +405,7 @@ function taskSheet(id) {
           <label class="field"><span>at</span><input type="time" data-k="t-due-time" data-ch="task-set" ${set('due_time')} value="${t.due_time || ''}"></label>
         </div>
         <div class="field"><span>On the list for</span>
-          <div class="inline"><input type="date" style="flex:1" data-k="t-day" data-ch="task-set" ${set('day')} value="${t.day}">
+          <div class="inline"><input type="date" style="flex:1" data-k="t-day" data-ch="task-set" ${set('day')} value="${t.day === LATER ? '' : t.day}">
           ${!isToday ? `<button class="btn" data-a="task-today" data-id="${t.id}">Today</button>` : ''}
           ${t.day <= S.today && !t.done ? `<button class="btn" data-a="task-tomorrow" data-id="${t.id}">Tomorrow</button>` : ''}</div>
         </div>
@@ -788,7 +792,6 @@ const SCREENS = {
       ${habits.length ? card('habits', 'Habits', 'habits', `<div class="list">${habits.map(habitRow).join('')}</div>`) : ''}
       ${goals.length ? card('flag', 'Goals', 'habits', `<div class="list">${goals.map((g) => goalRow(g, { input: false })).join('')}</div>`) : ''}
       ${projects.length ? card('projects', 'Projects', 'projects', `<div class="list">${projects.slice(0, 5).map(projectRow).join('')}</div>`) : ''}
-      ${card('wallet', 'Spending', null, `<div class="tiles"><div class="tile"><b>${money(S.spending.this_month)}</b><span>this month</span></div><div class="tile"><b class="muted">${money(S.spending.last_month)}</b><span>last month</span></div></div>`)}
       ${card('notes', 'Notes', 'notes', notes.length ? `<div class="list">${notes.map(noteRow).join('')}</div>` : '<div class="empty">No notes</div>')}
       <button class="fab" data-a="quick-add" aria-label="Quick add">${icon('plus')}</button>`;
   },

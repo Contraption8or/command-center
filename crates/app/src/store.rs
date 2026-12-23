@@ -6,11 +6,20 @@
 
 use cc_core::Db;
 use dioxus::prelude::*;
+use futures_channel::mpsc::{unbounded, UnboundedSender};
+use futures_util::StreamExt;
 use std::{cell::RefCell, rc::Rc};
+
+thread_local! {
+    /// Every open window's store, so a change made in one shows in the others.
+    static WINDOWS: RefCell<Vec<(u64, UnboundedSender<()>)>> = const { RefCell::new(Vec::new()) };
+}
 
 #[derive(Clone)]
 pub struct Store {
     db: Rc<RefCell<Db>>,
+    /// Which window this belongs to.
+    window: u64,
     rev: Signal<u64>,
     /// The last failed write, shown as an error toast by the shell, so nothing fails silently.
     pub error: Signal<Option<String>>,
@@ -18,7 +27,22 @@ pub struct Store {
 
 impl Store {
     pub fn new(db: Db) -> Self {
-        Self { db: Rc::new(RefCell::new(db)), rev: Signal::new(0), error: Signal::new(None) }
+        Self::over(Rc::new(RefCell::new(db)))
+    }
+
+    /// A store for another window over the same open database.
+    pub fn over(db: Rc<RefCell<Db>>) -> Self {
+        thread_local!(static NEXT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) });
+        let window = NEXT.replace(NEXT.get() + 1);
+        Self { db, window, rev: Signal::new(0), error: Signal::new(None) }
+    }
+
+    pub fn shared(&self) -> Rc<RefCell<Db>> {
+        self.db.clone()
+    }
+
+    fn tell_others(&self) {
+        WINDOWS.with_borrow_mut(|w| w.retain(|(id, tx)| *id == self.window || tx.unbounded_send(()).is_ok()));
     }
 
     /// Read from the database and subscribe the current component to future writes.
@@ -42,6 +66,7 @@ impl Store {
         let mut rev = self.rev;
         rev += 1;
         crate::phone::bump();
+        self.tell_others();
         out
     }
 
@@ -50,6 +75,7 @@ impl Store {
     pub fn touch(&self) {
         let mut rev = self.rev;
         rev += 1;
+        self.tell_others();
     }
 
     pub fn setting(&self, key: &str) -> Option<String> {
@@ -67,6 +93,22 @@ impl Store {
             err.set(Some(format!("{e:#}")));
         }
     }
+}
+
+/// Re-render this window when another one changes something (call once per window).
+pub fn use_window_sync() {
+    let store = use_store();
+    use_future(move || {
+        let store = store.clone();
+        async move {
+            let (tx, mut rx) = unbounded();
+            WINDOWS.with_borrow_mut(|w| w.push((store.window, tx)));
+            while rx.next().await.is_some() {
+                let mut rev = store.rev;
+                rev += 1;
+            }
+        }
+    });
 }
 
 pub fn use_store() -> Store {

@@ -196,6 +196,7 @@ pub fn state(db: &mut Db, from: Option<NaiveDate>, to: Option<NaiveDate>) -> Val
         }
     }
     let h12 = db.setting("clock").as_deref() != Some("24");
+    let theme = crate::theme::current(db);
     let from = from.unwrap_or(today - Duration::days(7));
     let to = to.unwrap_or(today + Duration::days(70));
     let s = model::summary(db, today);
@@ -207,7 +208,9 @@ pub fn state(db: &mut Db, from: Option<NaiveDate>, to: Option<NaiveDate>) -> Val
         "today": date(today),
         "now": chrono::Local::now().naive_local().format("%Y-%m-%dT%H:%M:%S").to_string(),
         "h12": h12,
-        "theme": db.setting("theme").unwrap_or_else(|| "dark".into()),
+        "theme": if theme.is_dark() { "dark" } else { "light" },
+        "theme_vars": theme.vars(),
+        "bg": theme.bg.clone(),
         "currency": db.setting("currency.symbol").unwrap_or_else(|| "$".into()),
         "range": [date(from), date(to)],
         "today_tasks": tasks::for_day(db, today).iter().map(task_json).collect::<Vec<_>>(),

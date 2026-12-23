@@ -4,13 +4,15 @@
 mod date_picker;
 mod icon_art;
 mod icons;
-mod layout;
+mod mini;
 mod notify;
+mod panels;
 mod phone;
 mod reminders;
 mod shell;
 mod state;
 mod store;
+mod theme;
 mod updates;
 mod widgets;
 mod window_state;
@@ -23,6 +25,7 @@ use std::cell::RefCell;
 const CSS: &str = include_str!("../assets/style.css");
 const CAL_CSS: &str = include_str!("../assets/calendar.css");
 const AI_CSS: &str = include_str!("../assets/assistant.css");
+const DOCK_CSS: &str = include_str!("../assets/dock.css");
 
 thread_local! {
     static BOOT_DB: RefCell<Option<Db>> = const { RefCell::new(None) };
@@ -55,25 +58,26 @@ fn main() {
     if let Some(dir) = db.path().parent() {
         notify::setup(dir);
     }
-    let webview_dir = db.path().parent().map(|p| p.join("webview")).unwrap_or_default();
-    let window = window_state::builder(&db);
-    // Paint the window in the saved theme's background so there is no flash on start.
-    let (r, g, b) = crate::state::Theme::parse(db.setting("theme").as_deref()).bg_rgb();
-    let bg = (r, g, b, 255);
+    let config = config(db.path(), theme::current(&db).bg_rgb()).with_window(window_state::builder(&db));
     BOOT_DB.with(|cell| *cell.borrow_mut() = Some(db));
-    let config = Config::new()
-        .with_window(window)
+    dioxus::LaunchBuilder::desktop().with_cfg(config).launch(App);
+}
+
+/// Window setup shared by the main window and the pop-out. `bg` paints the window in the
+/// theme's background so there is no flash as it opens.
+pub fn config(db_path: &std::path::Path, (r, g, b): theme::Rgb) -> Config {
+    let webview_dir = db_path.parent().map(|p| p.join("webview")).unwrap_or_default();
+    Config::new()
         .with_menu(None)
-        .with_background_color(bg)
+        .with_background_color((r, g, b, 255))
         .with_data_directory(webview_dir)
         .with_disable_context_menu(!cfg!(debug_assertions))
         // The native file-drop handler swallows HTML drag-and-drop (used to reorder lists).
         .with_disable_drag_drop_handler(true)
         .with_custom_head(format!("<style>{CSS}
 {CAL_CSS}
-{AI_CSS}</style>"));
-
-    dioxus::LaunchBuilder::desktop().with_cfg(config).launch(App);
+{AI_CSS}
+{DOCK_CSS}</style>"))
 }
 
 #[component]

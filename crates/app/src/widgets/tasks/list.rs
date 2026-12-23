@@ -1,8 +1,8 @@
 //! Task list building blocks shared by the overview card and the full view.
 
 use crate::icons::{self, Icon};
-use crate::state::{use_ui, View};
-use crate::store::use_store;
+use crate::state::{use_ui, Ui, View};
+use crate::store::{use_store, Store};
 use cc_core::model::{find_project, project_options, tasks::{self, Task}};
 use cc_core::quick_add::{parse, QuickAdd};
 use chrono::{Datelike, Duration, NaiveDate};
@@ -10,13 +10,16 @@ use dioxus::prelude::*;
 
 /// Task whose detail editor is open (shared so the card can open a task in the full view).
 pub static EXPANDED: GlobalSignal<Option<i64>> = Signal::global(|| None);
-static DRAGGING: GlobalSignal<Option<i64>> = Signal::global(|| None);
+pub(crate) static DRAGGING: GlobalSignal<Option<i64>> = Signal::global(|| None);
 /// The day list a task from another day is being dragged over (highlighted as a drop target).
-static OVER_DAY: GlobalSignal<Option<NaiveDate>> = Signal::global(|| None);
+pub(crate) static OVER_DAY: GlobalSignal<Option<NaiveDate>> = Signal::global(|| None);
 static OVER: GlobalSignal<Option<i64>> = Signal::global(|| None);
 
 /// "Today", "Tomorrow", "Fri", or "Nov 20".
 pub fn day_label(d: NaiveDate, today: NaiveDate) -> String {
+    if d == tasks::LATER {
+        return "Later".into();
+    }
     let diff = (d - today).num_days();
     match diff {
         0 => "Today".into(),
@@ -342,7 +345,7 @@ fn TaskRow(task: Task, order: Vec<i64>, compact: bool, day: Option<NaiveDate>) -
 }
 
 #[component]
-fn TaskDetail(task: Task, on_delete: EventHandler<()>) -> Element {
+pub(crate) fn TaskDetail(task: Task, on_delete: EventHandler<()>) -> Element {
     let store = use_store();
     let ui = use_ui();
     let today = *ui.today.read();
@@ -395,8 +398,8 @@ fn TaskDetail(task: Task, on_delete: EventHandler<()>) -> Element {
                             });
                         } }
                 }
-                div { class: "dl-field", "On list"
-                    crate::date_picker::DatePicker { value: Some(task.scheduled_for),
+                div { class: "dl-field", "Planned for"
+                    crate::date_picker::DatePicker { value: Some(task.scheduled_for), later: true,
                         onchange: move |d: Option<NaiveDate>| if let Some(d) = d { let _ = s4.write(|db| tasks::reschedule(db, id, d)); } }
                 }
                 label { "Project"
@@ -437,13 +440,47 @@ fn TaskDetail(task: Task, on_delete: EventHandler<()>) -> Element {
     }
 }
 
-/// Inline "add a task" field. Accepts the quick-add tokens (!due, @day, #project).
+/// Add a task from typed text, which may carry the quick-add tokens (!due, @day, #project).
+/// `day` and `project` apply where the text doesn't say. Returns whether it was added.
+pub fn create_task(store: &Store, ui: Ui, raw: &str, day: NaiveDate, project: Option<i64>) -> bool {
+    let today = *ui.today.peek();
+    // Everything typed here is a task, even if it starts with "n ".
+    let draft = match parse(raw, today) {
+        Some(QuickAdd::Task(t)) => Some(t),
+        Some(QuickAdd::Note(_) | QuickAdd::Event(_)) => match parse(&format!("_ {raw}"), today) {
+            Some(QuickAdd::Task(mut t)) => {
+                t.title = t.title[2..].to_string();
+                Some(t)
+            }
+            _ => None,
+        },
+        None => None,
+    };
+    let Some(t) = draft else { return false };
+    let project = t.project_query.as_deref().and_then(|q| store.peek(|db| find_project(db, q))).map(|p| p.0).or(project);
+    let on = if t.scheduled_for == today { day } else { t.scheduled_for };
+    store
+        .write(|db| {
+            let id = tasks::add_steps(db, &t.title, on, t.due, project, t.steps)?;
+            if t.due_time.is_some() {
+                tasks::set_due_time(db, id, t.due_time)?;
+            }
+            Ok(id)
+        })
+        .is_ok()
+}
+
+/// The task form: what, which day, which project. `compact` leaves only the text box.
 #[component]
 pub fn AddTask(compact: bool, #[props(default)] project: Option<i64>) -> Element {
     let store = use_store();
     let ui = use_ui();
     let mut text = use_signal(String::new);
     let today = *ui.today.read();
+    let mut day = use_signal(|| None::<NaiveDate>);
+    let mut chosen = use_signal(|| project);
+    let on = day().unwrap_or(today);
+    let projects = if compact { Vec::new() } else { store.read(project_options) };
 
     let hint = match parse(&text.read(), today) {
         Some(QuickAdd::Task(t)) => {
@@ -465,48 +502,37 @@ pub fn AddTask(compact: bool, #[props(default)] project: Option<i64>) -> Element
         }
         _ => String::new(),
     };
+    let mut add = move || {
+        if create_task(&store, ui, &text.peek().clone(), on, *chosen.peek()) {
+            text.set(String::new());
+            if on != today {
+                ui.notify(format!("Added to {}", day_label(on, today)));
+            }
+        }
+    };
+    let mut add2 = add.clone();
 
     rsx! {
-        div { class: if compact { "add-task compact" } else { "add-task" },
-            Icon { d: icons::PLUS }
-            input {
-                placeholder: "Add task",
-                spellcheck: "false",
-                value: "{text}",
-                oninput: move |e| text.set(e.value()),
-                onkeydown: move |e| {
-                    if e.key() != Key::Enter { return; }
-                    let raw = text.peek().clone();
-                    // Everything typed here is a task, even if it starts with "n ".
-                    let draft = match parse(&raw, today) {
-                        Some(QuickAdd::Task(t)) => Some(t),
-                        Some(QuickAdd::Note(_) | QuickAdd::Event(_)) => match parse(&format!("_ {raw}"), today) {
-                            Some(QuickAdd::Task(mut t)) => { t.title = t.title[2..].to_string(); Some(t) }
-                            _ => None,
-                        },
-                        None => None,
-                    };
-                    let Some(t) = draft else { return };
-                    let project = t.project_query.as_deref().and_then(|q| store.peek(|db| find_project(db, q))).map(|p| p.0).or(project);
-                    let due_time = t.due_time;
-                    match store.write(|db| {
-                        let id = tasks::add_steps(db, &t.title, t.scheduled_for, t.due, project, t.steps)?;
-                        if due_time.is_some() {
-                            tasks::set_due_time(db, id, due_time)?;
-                        }
-                        Ok(id)
-                    }) {
-                        Ok(_) => {
-                            text.set(String::new());
-                            if t.scheduled_for != today {
-                                ui.notify(format!("Added to {}", day_label(t.scheduled_for, today)));
-                            }
-                        }
-                        Err(err) => ui.error(format!("Could not add task: {err}")),
-                    }
-                },
+        div { class: if compact { "form compact" } else { "form" },
+            div { class: "form-main",
+                input {
+                    class: "input", placeholder: "Add a task", spellcheck: "false", value: "{text}",
+                    oninput: move |e| text.set(e.value()),
+                    onkeydown: move |e| if e.key() == Key::Enter { add(); },
+                }
+                if !hint.is_empty() { span { class: "form-hint", "{hint}" } }
             }
-            if !hint.is_empty() { span { class: "add-hint", "{hint}" } }
+            if !compact {
+                crate::date_picker::DatePicker { value: Some(on), later: true, onchange: move |d| day.set(d) }
+                select { class: "input", title: "Project",
+                    onchange: move |e| chosen.set(e.value().parse().ok()),
+                    option { value: "", selected: chosen().is_none(), "No project" }
+                    for (pid, name, _) in projects {
+                        option { value: "{pid}", selected: chosen() == Some(pid), "{name}" }
+                    }
+                }
+            }
+            button { class: "btn primary", disabled: text.read().trim().is_empty(), onclick: move |_| add2(), "Add" }
         }
     }
 }

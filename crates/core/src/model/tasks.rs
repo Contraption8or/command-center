@@ -13,6 +13,10 @@ use rusqlite::{params, Row};
 /// Gap between consecutive `position` values, so most inserts need no renumbering.
 pub const STEP: i64 = 1000;
 
+/// The "Later" list: tasks not planned for any day yet. A date far past every real one, so
+/// they sort last, never carry over and move like any other task.
+pub const LATER: NaiveDate = NaiveDate::from_ymd_opt(9999, 12, 31).unwrap();
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Task {
     pub id: i64,
@@ -93,6 +97,16 @@ pub fn for_day(db: &Db, day: NaiveDate) -> Vec<Task> {
         db,
         "WHERE t.scheduled_for = ?1 ORDER BY t.done_at IS NOT NULL, CASE WHEN t.done_at IS NULL THEN t.position END, t.done_at",
         [day.to_string()],
+    )
+}
+
+/// Every task, open or done, on the lists of `from..=to`, by day; open ones first in manual order.
+pub fn between(db: &Db, from: NaiveDate, to: NaiveDate) -> Vec<Task> {
+    query(
+        db,
+        "WHERE t.scheduled_for BETWEEN ?1 AND ?2
+         ORDER BY t.scheduled_for, t.done_at IS NOT NULL, CASE WHEN t.done_at IS NULL THEN t.position END, t.done_at",
+        [from.to_string(), to.to_string()],
     )
 }
 
@@ -324,6 +338,19 @@ mod tests {
         assert_eq!(get(&db, old_a).unwrap().carried_count, 2);
         assert_eq!(get(&db, old_done).unwrap().scheduled_for, mon);
         assert_eq!(carry_over(&mut db, wed).unwrap(), 0, "idempotent");
+    }
+
+    #[test]
+    fn later_stays_put_until_planned() {
+        let mut db = Db::open_in_memory().unwrap();
+        let mon = d("2026-11-09");
+        let a = add(&db, "someday", LATER, None, None).unwrap();
+        assert_eq!(get(&db, a).unwrap().scheduled_for, LATER);
+        assert_eq!(carry_over(&mut db, mon).unwrap(), 0);
+        assert!(between(&db, mon, d("2026-11-15")).is_empty());
+        assert_eq!(upcoming(&db, mon).len(), 1);
+        reschedule(&db, a, mon).unwrap();
+        assert_eq!(between(&db, mon, d("2026-11-15")).len(), 1);
     }
 
     #[test]
