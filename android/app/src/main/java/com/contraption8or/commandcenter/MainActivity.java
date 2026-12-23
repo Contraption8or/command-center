@@ -34,7 +34,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Command Center on Android: shows the phone version served by Command Center on the PC,
+ * Rundown on Android: shows the phone version served by Rundown on the PC,
  * full-screen. The first screen finds the PC on the Wi-Fi (or takes an address, such as a
  * Tailscale one); after that the app opens straight onto it.
  */
@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> MainActivity.this.setColors(bg, light));
         }
 
-        /** Look for Command Center on every address of this phone's local network(s). */
+        /** Look for Rundown on every address of this phone's local network(s). */
         @JavascriptInterface
         public void scan() {
             new Thread(() -> {

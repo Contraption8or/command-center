@@ -1,4 +1,4 @@
-# Command Center
+# Rundown
 
 A local-first personal dashboard for Windows. Plan your week, track tasks, habits, goals and projects, and keep notes and a calendar in panels you arrange into workspaces, with a small pop-out window for while you work. Written in Rust with [Dioxus](https://dioxuslabs.com) (desktop) and SQLite. Your data never leaves your machine.
 
@@ -27,7 +27,7 @@ A local-first personal dashboard for Windows. Plan your week, track tasks, habit
 
 ### Download
 
-Grab `command-center.exe` from the [latest release](https://github.com/Contraption8or/command-center/releases/latest) and run it; there's no installer.
+Grab `rundown.exe` from the [latest release](https://github.com/Contraption8or/command-center/releases/latest) and run it; there's no installer.
 
 - **Windows SmartScreen** may warn about an unrecognised app the first time, because the exe isn't code-signed. Click *More info → Run anyway*.
 - **Updates:** the app checks this repository's releases when it starts. When a newer version exists, a banner offers **What's new** and **Download**; replace the old exe with the new one. Turn the check off, or run it by hand, in **Settings → Data → Updates**.
@@ -47,7 +47,7 @@ cargo run --release -p command-center
 ```
 
 - **Build time:** the first build takes a few minutes; later builds are incremental.
-- **The program:** `target\release\command-center.exe` is a single self-contained file (about 7 MB) that you can copy anywhere.
+- **The program:** `target\release\rundown.exe` is a single self-contained file (about 7 MB) that you can copy anywhere.
 - **Pin it:** right-click the running app's taskbar icon → *Pin to taskbar*.
 - **Start with Windows:** press `Win+R`, type `shell:startup`, and put a shortcut to the exe in that folder. This also keeps the global quick-add hotkey available all day.
 
@@ -85,7 +85,7 @@ Changes to a layout are kept as you make them, and each workspace remembers its 
 - **Fits any size:** panels scroll inside, and rearrange themselves when they're narrow. To make everything bigger or smaller, set **Settings → Appearance → Interface size** (90–150%, default 100%).
 - **The window remembers** its size, position and maximized state between sessions. If it was last on a monitor that's no longer connected, it reopens centered on your main screen.
 - **Motion** is kept to brief fades. With Windows' *Animation effects* turned off, they're off too.
-- **One copy at a time:** opening Command Center while it's already running brings the open window to the front instead of starting a second copy.
+- **One copy at a time:** opening Rundown while it's already running brings the open window to the front instead of starting a second copy.
 - **Saving:** every change is written to disk the moment you make it, and closing the app folds everything into the main database file. If a save ever fails, an error toast says so.
 - **No Windows title bar** (like Discord): the app draws its own minimize, maximize and close buttons at the right of the top bar, so it fills the screen edge to edge when snapped or maximized. Drag the top bar (or empty space in the side rail) to move the window; Windows snapping still works. Double-click there to maximize or restore. Resize from any edge as usual.
 - **No loading screens:** everything is read from the local database instantly.
@@ -304,15 +304,15 @@ Chat with Claude about your plans (`Ctrl+7`, the ✦ icon in the rail, or `Ctrl+
 
 ## Phone
 
-Command Center can serve a phone-sized version of itself to your phone. It works on the same data as the PC, so anything you add or change on either one shows up on the other within a second. Use it in the **Android app** (full-screen, its own icon) or in the phone's browser.
+Rundown can serve a phone-sized version of itself to your phone. It works on the same data as the PC, so anything you add or change on either one shows up on the other within a second. Use it in the **Android app** (full-screen, its own icon) or in the phone's browser.
 
 **Turn it on:** **Settings → Phone → Phone access → On**.
-- **Firewall prompt:** the first time, Windows asks whether Command Center may use the network. Allow it on **private networks**. If you click Cancel, the phone can't connect; to fix that later, allow `command-center.exe` in *Windows Security → Firewall & network protection → Allow an app through firewall*.
+- **Firewall prompt:** the first time, Windows asks whether Rundown may use the network. Allow it on **private networks**. If you click Cancel, the phone can't connect; to fix that later, allow `rundown.exe` in *Windows Security → Firewall & network protection → Allow an app through firewall*.
 
 **Android app** (recommended):
-1. On the phone, download `command-center.apk` from the [latest release](https://github.com/Contraption8or/command-center/releases/latest). It's also linked from the browser version's **Settings**.
+1. On the phone, download `rundown.apk` from the [latest release](https://github.com/Contraption8or/command-center/releases/latest). It's also linked from the browser version's **Settings**.
 2. Open it and allow your browser to *install unknown apps* when Android asks. Play Protect may warn that it doesn't recognise the app (it isn't from the Play Store): choose *Install anyway*.
-3. Open **Command Center**. It looks for your PC on the Wi-Fi and lists it; tap **Connect**, then type the code from Settings → Phone. You can also type an address yourself, such as a Tailscale one.
+3. Open **Rundown**. It looks for your PC on the Wi-Fi and lists it; tap **Connect**, then type the code from Settings → Phone. You can also type an address yourself, such as a Tailscale one.
 4. Later versions install over the old one and keep your pairing. **More → Settings → Change PC** picks another address.
 
 **In the browser:** scan the QR code with the phone's camera and open the link. That pairs the phone. You can also open the address shown and type the code instead. **New code** unpairs every phone and app.
@@ -332,7 +332,7 @@ Command Center can serve a phone-sized version of itself to your phone. It works
 **Away from home (Tailscale):** on your home Wi-Fi the phone connects directly. To use it anywhere, install [Tailscale](https://tailscale.com/download) on the PC and the phone and sign in to the same account on both. Settings → Phone then also shows a *Tailscale* address; pair using that one, and it works at home and away.
 
 **Good to know:**
-- **The PC must be on** with Command Center running. When the phone can't reach it, a banner says so, and the phone reconnects by itself.
+- **The PC must be on** with Rundown running. When the phone can't reach it, a banner says so, and the phone reconnects by itself.
 - **Reminders still go off on the PC.** The phone doesn't show notifications, because browsers only allow them on HTTPS pages.
 - **Home network address:** it can change when your router gives the PC a new one. If it does, pair again from Settings, or use Tailscale, whose address doesn't change.
 - **Pickers:** the phone uses Android's own date and time pickers, which follow the phone's light or dark mode.
@@ -408,7 +408,7 @@ e Rent due @2026-12-01              all-day event (no time given)
 | `Delete` | Delete (undoable) |
 | `Ctrl+↑` `Ctrl+↓` | Move the task up / down |
 
-Only the global hotkey works when Command Center isn't focused, so the other shortcuts never clash with Premiere's `Ctrl+K` (Razor) or any other app.
+Only the global hotkey works when Rundown isn't focused, so the other shortcuts never clash with Premiere's `Ctrl+K` (Razor) or any other app.
 
 ### Changing the global hotkey
 
@@ -429,7 +429,7 @@ Everything lives in one **data folder**, `%APPDATA%\CommandCenter\data` unless y
 | Automatic and safety backups | `backups\` |
 | WebView cache | `webview\` |
 
-- **Pick the folder:** Settings → Data → **Change…**. If the folder is empty, your data is copied there; if it already has Command Center data (say, from another PC on a synced drive), that data is used instead. Either way the old folder is left as it was, and the app restarts on the new one. **Use standard** goes back to `%APPDATA%`. The choice is saved in `%APPDATA%\CommandCenter\data-folder.txt`.
+- **Pick the folder:** Settings → Data → **Change…**. If the folder is empty, your data is copied there; if it already has Rundown data (say, from another PC on a synced drive), that data is used instead. Either way the old folder is left as it was, and the app restarts on the new one. **Use standard** goes back to `%APPDATA%`. The choice is saved in `%APPDATA%\CommandCenter\data-folder.txt`.
 - **Open the folder:** Settings → Data → **Open**.
 - **For testing:** the `COMMAND_CENTER_DATA` environment variable overrides the folder for one run.
 - **Format:** the database is a normal SQLite file that any SQLite browser can open.

@@ -46,7 +46,7 @@ impl Saved {
 /// Window builder restored from the last session (or a sensible default).
 pub fn builder(db: &Db) -> WindowBuilder {
     let base = WindowBuilder::new()
-        .with_title(if cfg!(debug_assertions) { "Command Center (dev)" } else { "Command Center" })
+        .with_title(if cfg!(debug_assertions) { "Rundown (dev)" } else { "Rundown" })
         .with_min_inner_size(LogicalSize::new(820.0, 560.0))
         .with_window_icon(Some(icon()))
         // No Windows frame or title bar (like Discord): the app draws its own window

@@ -54,7 +54,7 @@ pub fn open(store: &Store, _: Ui) {
     BOOT.set(Some(store.shared()));
     let theme = store.peek(theme::current);
     let mut window = WindowBuilder::new()
-        .with_title(if cfg!(debug_assertions) { "Command Center Mini (dev)" } else { "Command Center Mini" })
+        .with_title(if cfg!(debug_assertions) { "Rundown Mini (dev)" } else { "Rundown Mini" })
         .with_window_icon(Some(crate::window_state::icon()))
         .with_min_inner_size(LogicalSize::new(260.0, 240.0))
         .with_inner_size(LogicalSize::new(340.0, 520.0))

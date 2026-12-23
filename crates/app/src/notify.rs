@@ -16,14 +16,14 @@ pub fn setup(data_dir: &std::path::Path) {
     {
         let icon = data_dir.join("app-icon.png");
         let _ = std::fs::write(&icon, png(&crate::icon_art::icon_rgba(128), 128));
-        let name = if cfg!(debug_assertions) { "Command Center (dev)" } else { "Command Center" };
+        let name = if cfg!(debug_assertions) { "Rundown (dev)" } else { "Rundown" };
         registry::set_app_id(APP_ID, name, &icon);
     }
     #[cfg(not(windows))]
     let _ = data_dir;
 }
 
-/// Show a notification. Clicking it brings Command Center to the front.
+/// Show a notification. Clicking it brings Rundown to the front.
 pub fn show(title: &str, body: &str) -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -49,7 +49,7 @@ pub fn show(title: &str, body: &str) -> Result<(), String> {
 #[cfg(windows)]
 fn focus_main_window() {
     use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, IsIconic, SetForegroundWindow, ShowWindow, SW_RESTORE};
-    let title: Vec<u16> = (if cfg!(debug_assertions) { "Command Center (dev)" } else { "Command Center" })
+    let title: Vec<u16> = (if cfg!(debug_assertions) { "Rundown (dev)" } else { "Rundown" })
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect();
@@ -170,7 +170,7 @@ pub fn flash_taskbar() {
     #[cfg(windows)]
     {
         use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, FlashWindowEx, GetForegroundWindow, FLASHWINFO, FLASHW_ALL, FLASHW_TIMERNOFG};
-        let title: Vec<u16> = (if cfg!(debug_assertions) { "Command Center (dev)" } else { "Command Center" }).encode_utf16().chain([0]).collect();
+        let title: Vec<u16> = (if cfg!(debug_assertions) { "Rundown (dev)" } else { "Rundown" }).encode_utf16().chain([0]).collect();
         // SAFETY: plain Win32 calls on our own window.
         unsafe {
             let hwnd = FindWindowW(std::ptr::null(), title.as_ptr());

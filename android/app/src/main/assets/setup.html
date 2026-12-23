@@ -9,7 +9,7 @@
 <main>
   <img class="logo" src="icon.png" alt="">
   <h1>Connect to your PC</h1>
-  <p>Turn on Settings → Phone in Command Center on your PC, with this phone on the same Wi-Fi.</p>
+  <p>Turn on Settings → Phone in Rundown on your PC, with this phone on the same Wi-Fi.</p>
   <div class="card" id="list"><div class="status" id="status"><span class="spin"></span>Looking for your PC…</div></div>
   <button class="btn" id="again" hidden>Search again</button>
   <label for="addr">Or type its address</label>
@@ -28,7 +28,7 @@ function found(ip, name) {
   seen.add(ip);
   const b = document.createElement('button');
   b.className = 'pc';
-  b.innerHTML = `<div><b>${esc(name || 'Command Center')}</b><span>${esc(ip)}</span></div><span class="go">Connect</span>`;
+  b.innerHTML = `<div><b>${esc(name || 'Rundown')}</b><span>${esc(ip)}</span></div><span class="go">Connect</span>`;
   b.onclick = () => CCApp.connect(ip);
   list.insertBefore(b, status);
 }

@@ -1,4 +1,4 @@
-/* Command Center on a phone. Same tokens as the window's style.css. */
+/* Rundown on a phone. Same tokens as the window's style.css. */
 
 :root, [data-theme="dark"] {
   --bg: #0e1014; --surface: #15181e; --surface-2: #1b1f27; --surface-3: #232833;

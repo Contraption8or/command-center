@@ -67,7 +67,7 @@ pub fn data_dir_is_custom() -> bool {
 pub enum MoveOutcome {
     /// Your data was copied into the new folder.
     Copied,
-    /// The folder already had Command Center data; it will be used as it is.
+    /// The folder already had Rundown data; it will be used as it is.
     UsedExisting,
 }
 
@@ -118,12 +118,12 @@ impl Db {
     }
 
     /// Prepare `dir` as the data folder: copy this database there, unless the folder
-    /// already holds Command Center data (then that data is kept and used). The current
+    /// already holds Rundown data (then that data is kept and used). The current
     /// folder is left untouched either way. Call [`remember_data_dir`] afterwards.
     pub fn move_to(&self, dir: &Path) -> Result<MoveOutcome> {
         let dest = dir.join(DB_FILE);
         if dest.exists() {
-            // Make sure it really is a Command Center database before switching to it.
+            // Make sure it really is a Rundown database before switching to it.
             Db::open(&dest).with_context(|| format!("{} is not usable", dest.display()))?;
             return Ok(MoveOutcome::UsedExisting);
         }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark from crates/app/src/icon_art.rs, on the adaptive icon's 108dp canvas. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="26.7" android:translateY="27" android:scaleX="2.25" android:scaleY="2.25">
+        <path android:fillColor="#ECEAE4" android:fillType="evenOdd"
+            android:pathData="M5.2,4H14.2A4.4,4.4 0 0 1 14.2,12.8H9.2V20H5.2ZM9.2,7.15V9.65H14.2A1.25,1.25 0 0 0 14.2,7.15Z" />
+        <path android:fillColor="#E8A33D" android:pathData="M11,13.8H15.6L19.32,20H14.72Z" />
+    </group>
+</vector>

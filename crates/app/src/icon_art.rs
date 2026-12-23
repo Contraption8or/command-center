@@ -1,55 +1,63 @@
 // App icon artwork, shared by build.rs (the .ico embedded in the exe, used by the taskbar,
-// Explorer and shortcuts) and the app (the live window icon). Plain Rust, no dependencies:
-// a rounded square in the app's accent gradient with the dashboard glyph in white.
+// Explorer and shortcuts) and the app (the live window icon, notifications, the phone's icon).
+// Plain Rust, no dependencies: an off-white R with an amber leg on a near-black plate.
+// The Android launcher icon (android/.../ic_launcher_foreground.xml) repeats the same shapes.
+
+const PLATE: [f32; 3] = [20.0, 21.0, 24.0];
+const EDGE: [f32; 3] = [52.0, 54.0, 60.0];
+const INK: [f32; 3] = [236.0, 234.0, 228.0];
+const AMBER: [f32; 3] = [232.0, 163.0, 61.0];
+
+/// The mark's colour at a point on its 24-unit grid, if it covers it.
+fn mark(x: f32, y: f32) -> Option<[f32; 3]> {
+    // Leg: runs down and to the right from under the bowl.
+    let slant = (y - 13.8) * 0.6;
+    if (13.8..=20.0).contains(&y) && x >= 11.0 + slant && x <= 15.6 + slant {
+        return Some(AMBER);
+    }
+    // Stem.
+    if (5.2..=9.2).contains(&x) && (4.0..=20.0).contains(&y) {
+        return Some(INK);
+    }
+    // Bowl: a bar with a half-round end, minus its counter.
+    let bowl = |r: f32| (y - 8.4).abs() <= r && (x <= 14.2 || (x - 14.2).powi(2) + (y - 8.4).powi(2) <= r * r);
+    (x > 9.2 && bowl(4.4) && !bowl(1.25)).then_some(INK)
+}
 
 /// RGBA pixels (row-major, top-down) of the icon at `n`×`n`.
 #[allow(dead_code)]
 pub fn icon_rgba(n: u32) -> Vec<u8> {
-    const SS: u32 = 4; // supersampling per axis, for smooth edges at every size
-    let nf = n as f32;
-    let radius = nf * 0.23;
-    let (a, b) = ([0x7c as f32, 0x8c as f32, 0xff as f32], [0x4a as f32, 0xde as f32, 0x80 as f32]);
-    // Dashboard glyph (same shapes as the Overview icon, on its 24-unit grid, spanning 4..20).
-    let tiles: [(f32, f32, f32, f32); 4] = [(4.0, 4.0, 11.0, 11.0), (13.0, 4.0, 20.0, 8.0), (13.0, 10.0, 20.0, 20.0), (4.0, 13.0, 11.0, 20.0)];
-    // The glyph fills the middle 56% of the icon.
-    let inset = nf * 0.22;
-    let unit = (nf - 2.0 * inset) / 16.0;
-    let tile_r = (unit * 1.1).max(0.6);
-
-    let in_round_rect = |x: f32, y: f32, x0: f32, y0: f32, x1: f32, y1: f32, r: f32| {
-        let dx = (x0 + r - x).max(x - (x1 - r)).max(0.0);
-        let dy = (y0 + r - y).max(y - (y1 - r)).max(0.0);
-        x >= x0 && x <= x1 && y >= y0 && y <= y1 && dx * dx + dy * dy <= r * r
+    const SS: u32 = 6; // supersampling per axis, for smooth edges at every size
+    // The mark fills more of the plate at small sizes, where it has to carry the shape.
+    let inset = if n <= 24 { 0.0 } else if n <= 48 { 0.06 } else { 0.11 };
+    let edge = if n >= 40 { 0.012 } else { 0.0 };
+    let in_plate = |x: f32, y: f32, m: f32| {
+        let r = 0.2 - m;
+        let dx = (m + r - x).max(x - (1.0 - m - r)).max(0.0);
+        let dy = (m + r - y).max(y - (1.0 - m - r)).max(0.0);
+        dx * dx + dy * dy <= r * r
     };
-
     let mut out = Vec::with_capacity((n * n * 4) as usize);
     for py in 0..n {
         for px in 0..n {
-            let (mut cover, mut white) = (0u32, 0u32);
-            for sy in 0..SS {
-                for sx in 0..SS {
-                    let x = px as f32 + (sx as f32 + 0.5) / SS as f32;
-                    let y = py as f32 + (sy as f32 + 0.5) / SS as f32;
-                    if !in_round_rect(x, y, 0.0, 0.0, nf, nf, radius) {
-                        continue;
-                    }
-                    cover += 1;
-                    let gx = (x - inset) / unit + 4.0;
-                    let gy = (y - inset) / unit + 4.0;
-                    if tiles.iter().any(|&(x0, y0, x1, y1)| in_round_rect(gx * unit, gy * unit, x0 * unit, y0 * unit, x1 * unit, y1 * unit, tile_r)) {
-                        white += 1;
-                    }
+            let (mut cover, mut sum) = (0u32, [0f32; 3]);
+            for s in 0..SS * SS {
+                let x = (px as f32 + ((s % SS) as f32 + 0.5) / SS as f32) / n as f32;
+                let y = (py as f32 + ((s / SS) as f32 + 0.5) / SS as f32) / n as f32;
+                if !in_plate(x, y, 0.0) {
+                    continue;
+                }
+                cover += 1;
+                let grid = |v: f32| (v - inset) / (1.0 - 2.0 * inset) * 24.0;
+                let c = mark(grid(x), grid(y)).unwrap_or(if in_plate(x, y, edge) { PLATE } else { EDGE });
+                for i in 0..3 {
+                    sum[i] += c[i];
                 }
             }
-            let total = (SS * SS) as f32;
-            let alpha = cover as f32 / total;
-            let w = if cover > 0 { white as f32 / cover as f32 } else { 0.0 };
-            let t = (px + py) as f32 / (2 * n.max(2) - 2) as f32;
-            for c in 0..3 {
-                let base = a[c] + (b[c] - a[c]) * t;
-                out.push((base + (255.0 - base) * w).round() as u8);
+            for v in sum {
+                out.push(if cover > 0 { (v / cover as f32).round() as u8 } else { 0 });
             }
-            out.push((alpha * 255.0).round() as u8);
+            out.push((cover * 255 / (SS * SS)) as u8);
         }
     }
     out

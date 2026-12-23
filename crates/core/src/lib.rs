@@ -1,4 +1,4 @@
-//! Command Center core: storage, domain logic, import/export. No UI code lives here,
+//! Rundown core: storage, domain logic, import/export. No UI code lives here,
 //! so everything in this crate is unit-testable with `cargo test -p cc-core`.
 
 pub mod ai;

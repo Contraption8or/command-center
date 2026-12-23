@@ -302,9 +302,9 @@ fn TaskRow(task: Task, order: Vec<i64>, compact: bool, day: Option<NaiveDate>) -
                 if has_steps { span { class: if task.done { "chip" } else { "chip steps" }, title: "Steps done", "{steps_label} · {pct}%" } }
                 if let (Some(name), Some(color)) = (&task.project_name, &task.project_color) {
                     if !compact {
-                        span { class: "chip project",
+                        span { class: "chip project", title: "{name}",
                             span { class: "dot", style: "background: {color}" }
-                            "{name}"
+                            span { class: "ell", "{name}" }
                         }
                     } else {
                         span { class: "dot", title: "{name}", style: "background: {color}" }

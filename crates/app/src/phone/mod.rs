@@ -1,5 +1,5 @@
 //! Phone access. When turned on in Settings, a small web server inside the app serves a
-//! phone-sized Command Center (`crates/app/phone/`) plus a JSON API over the same database,
+//! phone-sized Rundown (`crates/app/phone/`) plus a JSON API over the same database,
 //! so the phone and the PC always show the same data.
 //!
 //! - Reachable on the home network and over Tailscale (it listens on every interface).
@@ -362,8 +362,8 @@ fn handle(mut rq: tiny_http::Request, db: &Mutex<cc_core::Db>) {
         "/icon-512.png" => return respond(rq, 200, "image/png", icon_png(512)),
         "/manifest.webmanifest" => {
             let m = json!({
-                "name": "Command Center",
-                "short_name": "Command Center",
+                "name": "Rundown",
+                "short_name": "Rundown",
                 "start_url": "/",
                 "display": "standalone",
                 "background_color": "#0e1014",

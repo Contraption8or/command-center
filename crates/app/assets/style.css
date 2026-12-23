@@ -1,4 +1,4 @@
-/* Command Center: base styles and module views. Colours come from theme.rs, which sets them on
+/* Rundown: base styles and module views. Colours come from theme.rs, which sets them on
    :root; the frame (bars, docked panels, planner) is in dock.css. */
 
 :root { --r: 3px; --ui: 12.5px; }

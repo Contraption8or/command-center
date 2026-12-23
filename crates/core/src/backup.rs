@@ -5,9 +5,9 @@ use anyhow::{bail, Context, Result};
 use rusqlite::{Connection, OpenFlags, MAIN_DB};
 use std::path::Path;
 
-/// Suggested file name, e.g. `command-center-2026-11-11.ccbackup`.
+/// Suggested file name, e.g. `rundown-2026-11-11.ccbackup`.
 pub fn suggested_name(today: chrono::NaiveDate) -> String {
-    format!("command-center-{today}.ccbackup")
+    format!("rundown-{today}.ccbackup")
 }
 
 const AUTO_PREFIX: &str = "auto-";
@@ -76,9 +76,9 @@ impl Db {
                     [],
                     |r| r.get(0),
                 )
-                .context("file is not a Command Center backup")?;
+                .context("file is not a Rundown backup")?;
             if ok != 3 {
-                bail!("file is not a Command Center backup");
+                bail!("file is not a Rundown backup");
             }
         }
         self.conn

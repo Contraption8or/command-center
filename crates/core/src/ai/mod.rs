@@ -18,7 +18,7 @@ use std::fmt::Write as _;
 /// The instructions are fixed for the life of a conversation (the API requires the system
 /// prompt and tools to stay byte-identical across turns); live data goes in user messages.
 pub const SYSTEM_PROMPT: &str = "\
-You are the planning assistant inside Command Center, a personal dashboard used by a video \
+You are the planning assistant inside Rundown, a personal dashboard used by a video \
 editor who makes Minecraft YouTube content and juggles several side projects. You help them \
 sort, prioritise and schedule their tasks, events, projects, habits and goals.
 

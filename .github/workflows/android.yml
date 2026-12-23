@@ -1,4 +1,4 @@
-# Builds the Android app (android/) and attaches command-center.apk to each release.
+# Builds the Android app (android/) and attaches rundown.apk to each release.
 name: Android app
 
 on:
@@ -47,15 +47,15 @@ jobs:
         run: gradle assembleRelease --no-daemon
 
       - name: Collect
-        run: cp android/app/build/outputs/apk/release/app-release.apk command-center.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk rundown.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: command-center-apk
-          path: command-center.apk
+          name: rundown-apk
+          path: rundown.apk
 
       - name: Attach to the release
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" command-center.apk --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" rundown.apk --clobber

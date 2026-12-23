@@ -92,7 +92,7 @@ fn App() -> Element {
 fn fatal(msg: &str) -> ! {
     rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
-        .set_title("Command Center")
+        .set_title("Rundown")
         .set_description(msg)
         .show();
     std::process::exit(1);
@@ -137,8 +137,13 @@ mod single_instance {
         if handle.is_null() {
             return true;
         }
-        let title = wide(if cfg!(debug_assertions) { "Command Center (dev)" } else { "Command Center" });
-        let hwnd = unsafe { FindWindowW(std::ptr::null(), title.as_ptr()) };
+        let title = wide(if cfg!(debug_assertions) { "Rundown (dev)" } else { "Rundown" });
+        let mut hwnd = unsafe { FindWindowW(std::ptr::null(), title.as_ptr()) };
+        if hwnd.is_null() && !cfg!(debug_assertions) {
+            // A copy from before the rename (0.9.0 and earlier) holds the same data folder.
+            let old = wide("Command Center");
+            hwnd = unsafe { FindWindowW(std::ptr::null(), old.as_ptr()) };
+        }
         if !hwnd.is_null() {
             unsafe {
                 if IsIconic(hwnd) != 0 {

@@ -99,11 +99,11 @@ mod tests {
             "tag_name": "v0.3.0", "name": "", "html_url": "https://github.com/x/y/releases/tag/v0.3.0",
             "body": "Notes", "assets": [
                 {"name": "notes.txt", "browser_download_url": "https://a/notes.txt"},
-                {"name": "command-center.exe", "browser_download_url": "https://a/command-center.exe"}
+                {"name": "rundown.exe", "browser_download_url": "https://a/rundown.exe"}
             ]
         });
         let r = release_from_json(&v).unwrap();
         assert_eq!((r.tag.as_str(), r.name.as_str()), ("v0.3.0", "v0.3.0"));
-        assert_eq!(r.exe_url.as_deref(), Some("https://a/command-center.exe"));
+        assert_eq!(r.exe_url.as_deref(), Some("https://a/rundown.exe"));
     }
 }

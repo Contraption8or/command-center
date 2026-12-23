@@ -1,4 +1,4 @@
-// Command Center on a phone. Talks to the copy running on the PC (see src/phone/).
+// Rundown on a phone. Talks to the copy running on the PC (see src/phone/).
 // Everything shown comes from /api/state; every change goes through /api/op, and
 // /api/wait wakes us when the PC (or another phone) changes something.
 'use strict';
@@ -47,7 +47,7 @@ const ICONS = {
   stop: 'M7 7h10v10H7z',
   routine: 'M4.5 11a7.5 7.5 0 0 1 13-4l2 2M19.5 4.5V9H15M19.5 13a7.5 7.5 0 0 1-13 4l-2-2M4.5 19.5V15H9',
 };
-const APK_URL = 'https://github.com/Contraption8or/command-center/releases/latest/download/command-center.apk';
+const APK_URL = 'https://github.com/Contraption8or/command-center/releases/latest/download/rundown.apk';
 const icon = (n, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24"><path d="${ICONS[n]}"/></svg>`;
 
 // Dates are "YYYY-MM-DD" strings in the PC's local time, like the database.
@@ -135,7 +135,7 @@ function setOnline(ok, why) {
   online = ok;
   const b = $('#banner');
   b.hidden = ok;
-  if (!ok) b.textContent = why || "Can't reach Command Center on your PC. Retrying…";
+  if (!ok) b.textContent = why || "Can't reach Rundown on your PC. Retrying…";
 }
 
 function eventRange() {
@@ -907,7 +907,7 @@ const SCREENS = {
 
   assistant() {
     if (!AI) return `<div class="screen-head"><button class="icon-btn" data-a="go" data-v="more">${icon('left')}</button><h1>Assistant</h1></div><div class="empty">Loading…</div>`;
-    if (!AI.has_key) return `<div class="screen-head"><button class="icon-btn" data-a="go" data-v="more">${icon('left')}</button><h1>Assistant</h1></div><div class="card"><p>Add your Anthropic API key in Command Center on your PC (Settings → Assistant), then come back.</p></div>`;
+    if (!AI.has_key) return `<div class="screen-head"><button class="icon-btn" data-a="go" data-v="more">${icon('left')}</button><h1>Assistant</h1></div><div class="card"><p>Add your Anthropic API key in Rundown on your PC (Settings → Assistant), then come back.</p></div>`;
     const items = AI.items.map((it, n) => {
       if (it.kind === 'user') return `<div class="msg user">${esc(it.text)}</div>`;
       if (it.kind === 'assistant') return it.text ? `<div class="msg assistant">${esc(it.text)}</div>` : '';
@@ -931,8 +931,8 @@ const SCREENS = {
       <div class="screen-head"><button class="icon-btn" data-a="go" data-v="more">${icon('left')}</button><h1>Settings</h1></div>
       <div class="card"><div class="field"><span>Theme on this phone</span><div class="seg">${seg}</div></div></div>
       <div class="card"><div class="field"><span>Connected to</span><span class="mono">${esc(location.host)}</span></div><div class="sheet-actions">${window.CCApp ? '<button class="btn" data-a="change-pc">Change PC</button>' : ''}<button class="btn danger" data-a="unpair">Unpair this phone</button></div></div>
-      ${window.CCApp ? '' : `<div class="card"><div class="field"><span>Android app</span><span class="muted small">Opens Command Center full-screen, without the browser.</span></div><div class="sheet-actions"><a class="btn primary" href="${APK_URL}">Download the app</a></div></div>`}
-      <p class="faint small" style="padding:0 4px">Reminders go off on your PC. The clock format, colors and data come from Command Center there.</p>`;
+      ${window.CCApp ? '' : `<div class="card"><div class="field"><span>Android app</span><span class="muted small">Opens Rundown full-screen, without the browser.</span></div><div class="sheet-actions"><a class="btn primary" href="${APK_URL}">Download the app</a></div></div>`}
+      <p class="faint small" style="padding:0 4px">Reminders go off on your PC. The clock format, colors and data come from Rundown there.</p>`;
   },
 };
 
@@ -1200,7 +1200,7 @@ function showPairing(message) {
   $('#tabs').innerHTML = '';
   $('#sheet-root').innerHTML = ''; SHEET = null;
   setOnline(true);
-  $('#main').innerHTML = `<div class="pair"><img class="logo" src="/icon-192.png" alt=""><h1 style="margin:0;font-size:22px">Command Center</h1><p class="muted" style="margin:0">${esc(message || 'Enter the code shown in Settings → Phone on your PC, or scan its QR code with your camera.')}</p><input id="pair-code" placeholder="ABCD-EFGH-JKMN" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn primary" id="pair-go" style="width:100%">Connect</button><p id="pair-err" class="small" style="color:var(--bad);margin:0"></p>${window.CCApp ? '<button class="btn" data-a="change-pc">Change PC</button>' : `<a class="btn" href="${APK_URL}">Get the Android app</a>`}</div>`;
+  $('#main').innerHTML = `<div class="pair"><img class="logo" src="/icon-192.png" alt=""><h1 style="margin:0;font-size:22px">Rundown</h1><p class="muted" style="margin:0">${esc(message || 'Enter the code shown in Settings → Phone on your PC, or scan its QR code with your camera.')}</p><input id="pair-code" placeholder="ABCD-EFGH-JKMN" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"><button class="btn primary" id="pair-go" style="width:100%">Connect</button><p id="pair-err" class="small" style="color:var(--bad);margin:0"></p>${window.CCApp ? '<button class="btn" data-a="change-pc">Change PC</button>' : `<a class="btn" href="${APK_URL}">Get the Android app</a>`}</div>`;
   const tryIt = async () => {
     const code = $('#pair-code').value.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     if (!code) return;

@@ -88,7 +88,7 @@ pub fn UpdateBanner() -> Element {
     rsx! {
         div { class: "update-banner",
             Icon { d: icons::DOWNLOAD }
-            span { "Command Center " strong { "{r.tag}" } " is available" span { class: "muted", " · you have v{current_version()}" } }
+            span { "Rundown " strong { "{r.tag}" } " is available" span { class: "muted", " · you have v{current_version()}" } }
             div { class: "grow" }
             button { class: "btn", onclick: move |_| crate::shell::open_url(&page, ui), "What's new" }
             button { class: "btn primary", onclick: move |_| { crate::shell::open_url(&download, ui); let _ = &page2; }, "Download" }

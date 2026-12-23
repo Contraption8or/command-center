@@ -203,7 +203,7 @@ pub fn export_backup(store: &Store, ui: Ui) {
     let Some(dest) = FileDialog::new()
         .set_title("Export backup")
         .set_file_name(&name)
-        .add_filter("Command Center backup", &["ccbackup"])
+        .add_filter("Rundown backup", &["ccbackup"])
         .save_file()
     else {
         return;
@@ -217,7 +217,7 @@ pub fn export_backup(store: &Store, ui: Ui) {
 pub fn restore_backup(store: &Store, mut ui: Ui) {
     let Some(src) = FileDialog::new()
         .set_title("Restore from backup")
-        .add_filter("Command Center backup", &["ccbackup", "db", "sqlite"])
+        .add_filter("Rundown backup", &["ccbackup", "db", "sqlite"])
         .pick_file()
     else {
         return;
@@ -287,7 +287,7 @@ pub fn open_backup_folder(store: &Store, ui: Ui) {
 /// Pick a new data folder (Settings → Data). Your data is copied there, or the folder's
 /// existing data is used; then the app restarts on it.
 pub fn change_data_folder(store: &Store, ui: Ui) {
-    let Some(dir) = FileDialog::new().set_title("Choose where Command Center keeps its data").pick_folder() else { return };
+    let Some(dir) = FileDialog::new().set_title("Choose where Rundown keeps its data").pick_folder() else { return };
     switch_data_folder(store, ui, dir);
 }
 
@@ -311,13 +311,13 @@ fn switch_data_folder(store: &Store, ui: Ui, dir: std::path::PathBuf) {
     let has_data = dir.join(cc_core::db::DB_FILE).exists();
     let text = if has_data {
         format!(
-            "{} already has Command Center data.\n\nSwitch to it? Command Center will restart. Your current data stays in {}.",
+            "{} already has Rundown data.\n\nSwitch to it? Rundown will restart. Your current data stays in {}.",
             dir.display(),
             current.display()
         )
     } else {
         format!(
-            "Copy your data to {} and use that folder from now on?\n\nCommand Center will restart. The current copy stays in {} as a fallback.",
+            "Copy your data to {} and use that folder from now on?\n\nRundown will restart. The current copy stays in {} as a fallback.",
             dir.display(),
             current.display()
         )

@@ -13,8 +13,8 @@ fn main() {
     std::fs::write(&out, ico_bytes(&[16, 20, 24, 32, 40, 48, 64, 256])).expect("write icon");
     let mut res = winresource::WindowsResource::new();
     res.set_icon(out.to_str().unwrap())
-        .set("FileDescription", "Command Center")
-        .set("ProductName", "Command Center");
+        .set("FileDescription", "Rundown")
+        .set("ProductName", "Rundown");
     if let Err(e) = res.compile() {
         // Building without the Windows SDK still works; the exe just has no embedded icon.
         println!("cargo:warning=could not embed the app icon: {e}");
